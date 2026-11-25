@@ -1,0 +1,536 @@
+/**
+ * 核心日課｜訓練基地 - 資料模型與狀態管理 (Model & Storage Compatibility)
+ */
+(function(root) {
+  'use strict';
+
+  const STORAGE_KEY = 'core-habit-v1';
+
+  const EXERCISE_NAMES = {
+    plank: '棒式',
+    deadbug: '死蟲式'
+  };
+
+  const ELIGIBLE_NAMES = {
+    both: '棒式＋死蟲式',
+    plank: '只算棒式',
+    deadbug: '只算死蟲式'
+  };
+
+  const CUE_PRESETS = [
+    '晚餐收拾完',
+    '早上刷完牙',
+    '洗澡前',
+    '下班回到家'
+  ];
+
+  function formatSeconds(totalSec) {
+    const sec = Math.max(0, Math.floor(totalSec || 0));
+    const mins = Math.floor(sec / 60);
+    const remainder = sec % 60;
+    if (mins === 0) return `${remainder} 秒`;
+    if (remainder === 0) return `${mins} 分鐘`;
+    return `${mins} 分 ${remainder} 秒`;
+  }
+
+  function formatClock(totalSec) {
+    const sec = Math.max(0, Math.floor(totalSec || 0));
+    const mins = Math.floor(sec / 60);
+    const remainder = sec % 60;
+    return `${String(mins).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`;
+  }
+
+  function localDateKey(d = new Date()) {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const date = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${date}`;
+  }
+
+  function parseDateKey(key) {
+    const parts = key.split('-').map(Number);
+    if (parts.length === 3) {
+      return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
+    return new Date(key);
+  }
+
+  function createDefaultState() {
+    return {
+      version: 2,
+      cue: '晚餐收拾完',
+      custom: '',
+      days: {},
+      totals: {
+        plank: 0,
+        deadbug: 0
+      },
+      baseline: {
+        plank: 0,
+        deadbug: 0
+      },
+      settings: {
+        plank: 20,
+        deadbug: 30
+      },
+      wishes: [],
+      activeId: null,
+      history: []
+    };
+  }
+
+  function normalizeMigratedData(parsed) {
+    const state = createDefaultState();
+    if (!parsed || typeof parsed !== 'object') return state;
+
+    if (parsed.version === 2) {
+      state.cue = typeof parsed.cue === 'string' ? parsed.cue : state.cue;
+      state.custom = typeof parsed.custom === 'string' ? parsed.custom : '';
+      state.days = (parsed.days && typeof parsed.days === 'object') ? parsed.days : {};
+      state.totals = {
+        plank: Number(parsed.totals?.plank) || 0,
+        deadbug: Number(parsed.totals?.deadbug) || 0
+      };
+      state.baseline = {
+        plank: Number(parsed.baseline?.plank) || 0,
+        deadbug: Number(parsed.baseline?.deadbug) || 0
+      };
+      state.settings = {
+        plank: Math.max(1, Number(parsed.settings?.plank) || 20),
+        deadbug: Math.max(1, Number(parsed.settings?.deadbug) || 30)
+      };
+      state.wishes = Array.isArray(parsed.wishes) ? parsed.wishes.map(w => ({
+        id: String(w.id || 'wish-' + Math.random().toString(36).substring(2, 9)),
+        name: String(w.name || '未命名願望'),
+        target: Math.max(1, Number(w.target) || 180),
+        kind: ['both', 'plank', 'deadbug'].includes(w.kind) ? w.kind : 'both',
+        budget: String(w.budget || ''),
+        url: String(w.url || ''),
+        note: String(w.note || ''),
+        archived: Boolean(w.archived)
+      })) : [];
+      state.activeId = parsed.activeId || (state.wishes.find(w => !w.archived)?.id ?? null);
+      state.history = Array.isArray(parsed.history) ? parsed.history.map(h => ({
+        id: String(h.id || ''),
+        name: String(h.name || '未命名商品'),
+        target: Math.max(1, Number(h.target) || 180),
+        kind: ['both', 'plank', 'deadbug'].includes(h.kind) ? h.kind : 'both',
+        budget: String(h.budget || ''),
+        url: String(h.url || ''),
+        note: String(h.note || ''),
+        date: h.date ? String(h.date) : null
+      })) : [];
+      return state;
+    }
+
+    // Version 1 (legacy single wish)
+    const { cue, custom, days, plankSeconds = 0, wish } = parsed;
+    state.cue = typeof cue === 'string' ? cue : state.cue;
+    state.custom = typeof custom === 'string' ? custom : '';
+    state.days = (days && typeof days === 'object') ? days : {};
+    state.totals.plank = Number(plankSeconds) || 0;
+    state.totals.deadbug = 0;
+
+    if (wish && typeof wish === 'object') {
+      const redeemed = Boolean(wish.redeemed);
+      state.baseline.plank = Number(redeemed ? wish.redeemedAt : wish.startSeconds) || 0;
+      const legacyWish = {
+        id: 'legacy-wish',
+        name: String(wish.name || '心願獎賞'),
+        target: Math.max(1, Number(wish.targetSeconds) || 180),
+        kind: 'plank',
+        budget: '',
+        url: '',
+        note: '',
+        archived: redeemed
+      };
+      state.wishes.push(legacyWish);
+      if (redeemed) {
+        state.history.push({
+          ...legacyWish,
+          date: null // Legacy had no ISO date recorded, will display '舊版未記錄日期'
+        });
+      } else {
+        state.activeId = legacyWish.id;
+      }
+    }
+    return state;
+  }
+
+  class ModelStore {
+    constructor(storageEngine = null) {
+      this.storage = storageEngine || (typeof localStorage !== 'undefined' ? localStorage : null);
+      this.pendingChanges = new Set();
+      this.storageAvailable = true;
+      this.state = createDefaultState();
+      this.load();
+    }
+
+    load() {
+      if (!this.storage) {
+        this.storageAvailable = false;
+        return;
+      }
+      try {
+        const raw = this.storage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          this.state = normalizeMigratedData(parsed);
+        } else {
+          // Initialize fresh
+          this.state = createDefaultState();
+        }
+        this.storageAvailable = true;
+      } catch (err) {
+        console.warn('Storage read failed:', err);
+        this.storageAvailable = false;
+        this.state = createDefaultState();
+      }
+    }
+
+    save(changeCategory = '變更') {
+      if (!this.storage) {
+        this.storageAvailable = false;
+        this.pendingChanges.add(changeCategory);
+        return false;
+      }
+      try {
+        const payload = JSON.stringify(this.state);
+        this.storage.setItem(STORAGE_KEY, payload);
+        this.storageAvailable = true;
+        this.pendingChanges.clear();
+        return true;
+      } catch (err) {
+        console.warn('Storage write failed:', err);
+        this.storageAvailable = false;
+        this.pendingChanges.add(changeCategory);
+        return false;
+      }
+    }
+
+    getStorageWarning() {
+      if (this.storageAvailable) return '';
+      const items = Array.from(this.pendingChanges);
+      if (!items.length) return '瀏覽器儲存空間受限或無法使用。';
+      return `尚未儲存：${items.join('、')}。重新整理或關閉頁面可能遺失這些變更。`;
+    }
+
+    // Active wish helpers
+    getActiveWish() {
+      const active = this.state.wishes.find(w => w.id === this.state.activeId && !w.archived);
+      if (active) return active;
+      // Fallback to first unarchived wish if any
+      const firstAvailable = this.state.wishes.find(w => !w.archived);
+      if (firstAvailable) {
+        this.state.activeId = firstAvailable.id;
+        return firstAvailable;
+      }
+      return null;
+    }
+
+    // Round accumulated time for a specific wish
+    getEarnedTime(wish) {
+      if (!wish) return 0;
+      const { totals, baseline } = this.state;
+      const plankEarned = Math.max(0, (totals.plank || 0) - (baseline.plank || 0));
+      const deadbugEarned = Math.max(0, (totals.deadbug || 0) - (baseline.deadbug || 0));
+
+      if (wish.kind === 'both') {
+        return plankEarned + deadbugEarned;
+      } else if (wish.kind === 'plank') {
+        return plankEarned;
+      } else if (wish.kind === 'deadbug') {
+        return deadbugEarned;
+      }
+      return 0;
+    }
+
+    getRemainingTime(wish) {
+      if (!wish) return 0;
+      const earned = this.getEarnedTime(wish);
+      return Math.max(0, wish.target - earned);
+    }
+
+    isUnlocked(wish) {
+      if (!wish) return false;
+      return this.getEarnedTime(wish) >= wish.target;
+    }
+
+    // Recording practice sessions
+    recordPractice(exerciseKey, seconds) {
+      const wholeSeconds = Math.floor(seconds);
+      if (wholeSeconds < 1) return { recorded: false, seconds: 0 };
+
+      const todayKey = localDateKey(new Date());
+      // Multiple sessions on the same day accumulate total seconds
+      this.state.days[todayKey] = (this.state.days[todayKey] || 0) + wholeSeconds;
+
+      // Only plank and deadbug contribute to wish totals and action totals
+      if (EXERCISE_NAMES[exerciseKey]) {
+        this.state.totals[exerciseKey] = (this.state.totals[exerciseKey] || 0) + wholeSeconds;
+      }
+
+      this.save('練習紀錄');
+      return {
+        recorded: true,
+        exercise: exerciseKey,
+        exerciseName: EXERCISE_NAMES[exerciseKey] || '核心練習',
+        seconds: wholeSeconds
+      };
+    }
+
+    // Timer settings
+    updateSettings(plankSeconds, deadbugSeconds) {
+      const plank = Math.max(1, Math.floor(Number(plankSeconds) || 20));
+      const deadbug = Math.max(1, Math.floor(Number(deadbugSeconds) || 30));
+      this.state.settings = { plank, deadbug };
+      this.save('計時設定');
+    }
+
+    // Habit cue
+    updateCue(cue, custom = '') {
+      this.state.cue = cue;
+      this.state.custom = custom;
+      this.save('日常提示');
+    }
+
+    getCueSentence() {
+      const { cue, custom } = this.state;
+      const trigger = cue === 'custom' ? (custom || '').trim() : cue;
+      if (!trigger) return '填入你每天會做的一件事，建立習慣開關。';
+      return `等我${trigger}，就做一小段核心練習。`;
+    }
+
+    // Wishes management
+    addWish({ name, target, kind = 'both', budget = '', url = '', note = '' }) {
+      const id = 'wish-' + Date.now().toString(36) + '-' + Math.random().toString(36).substring(2, 6);
+      const cleanTarget = Math.max(1, Math.floor(Number(target) || 180));
+      const wish = {
+        id,
+        name: String(name || '').trim(),
+        target: cleanTarget,
+        kind: ['both', 'plank', 'deadbug'].includes(kind) ? kind : 'both',
+        budget: String(budget || '').trim(),
+        url: String(url || '').trim(),
+        note: String(note || '').trim(),
+        archived: false
+      };
+      this.state.wishes.push(wish);
+      if (!this.getActiveWish()) {
+        this.state.activeId = wish.id;
+      }
+      this.save('購物願望');
+      return wish;
+    }
+
+    updateWish(id, updates) {
+      const wish = this.state.wishes.find(w => w.id === id);
+      if (!wish) return null;
+      if (typeof updates.name === 'string') wish.name = updates.name.trim();
+      if (updates.target !== undefined) wish.target = Math.max(1, Math.floor(Number(updates.target) || 180));
+      if (['both', 'plank', 'deadbug'].includes(updates.kind)) wish.kind = updates.kind;
+      if (typeof updates.budget === 'string') wish.budget = updates.budget.trim();
+      if (typeof updates.url === 'string') wish.url = updates.url.trim();
+      if (typeof updates.note === 'string') wish.note = updates.note.trim();
+      if (typeof updates.archived === 'boolean') wish.archived = updates.archived;
+      this.save('購物願望');
+      return wish;
+    }
+
+    reorderWish(index, direction) {
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= this.state.wishes.length) return false;
+      const temp = this.state.wishes[index];
+      this.state.wishes[index] = this.state.wishes[targetIndex];
+      this.state.wishes[targetIndex] = temp;
+      this.save('購物願望');
+      return true;
+    }
+
+    archiveWish(id) {
+      const wish = this.state.wishes.find(w => w.id === id);
+      if (!wish) return false;
+      wish.archived = true;
+      if (this.state.activeId === id) {
+        const next = this.state.wishes.find(w => !w.archived);
+        this.state.activeId = next ? next.id : null;
+      }
+      this.save('購物願望');
+      return true;
+    }
+
+    restoreWish(id) {
+      const wish = this.state.wishes.find(w => w.id === id);
+      if (!wish) return false;
+      wish.archived = false;
+      if (!this.getActiveWish()) {
+        this.state.activeId = wish.id;
+      }
+      this.save('購物願望');
+      return true;
+    }
+
+    setActiveWish(id) {
+      const wish = this.state.wishes.find(w => w.id === id && !w.archived);
+      if (!wish) return false;
+      this.state.activeId = id;
+      this.save('購物願望');
+      return true;
+    }
+
+    // Redemptions
+    redeemWish(id) {
+      const wish = this.state.wishes.find(w => w.id === id);
+      if (!wish) return { success: false, reason: '找不到此願望' };
+      if (!this.isUnlocked(wish)) return { success: false, reason: '目標尚未達成' };
+
+      // Create snapshot with current fields
+      const snapshot = {
+        id: wish.id,
+        name: wish.name,
+        target: wish.target,
+        kind: wish.kind,
+        budget: wish.budget || '',
+        url: wish.url || '',
+        note: wish.note || '',
+        date: new Date().toISOString()
+      };
+
+      this.state.history.push(snapshot);
+      wish.archived = true;
+
+      // Reset baseline for the next round to current totals
+      this.state.baseline = {
+        plank: this.state.totals.plank,
+        deadbug: this.state.totals.deadbug
+      };
+
+      // Set next active wish if available
+      const nextActive = this.state.wishes.find(w => !w.archived);
+      this.state.activeId = nextActive ? nextActive.id : null;
+
+      this.save('兌換願望');
+      return { success: true, snapshot };
+    }
+
+    // Practice stats
+    getStats() {
+      const { totals, days } = this.state;
+      const completedDaysCount = Object.keys(days).filter(k => (days[k] || 0) > 0).length;
+      const plankTotal = totals.plank || 0;
+      const deadbugTotal = totals.deadbug || 0;
+      const combinedTotal = plankTotal + deadbugTotal;
+
+      // Last 7 days breakdown
+      const now = new Date();
+      const last7Days = [];
+      let weekDoneCount = 0;
+      for (let offset = 6; offset >= 0; offset--) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
+        const key = localDateKey(d);
+        // Also support potential legacy unpadded keys
+        const legacyKey = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+        const seconds = (days[key] || days[legacyKey] || 0);
+        const done = seconds > 0;
+        if (done) weekDoneCount++;
+        last7Days.push({
+          date: d,
+          dateKey: key,
+          dayOfWeek: '日一二三四五六'[d.getDay()],
+          dayOfMonth: d.getDate(),
+          month: d.getMonth() + 1,
+          seconds,
+          done,
+          isToday: offset === 0
+        });
+      }
+
+      return {
+        completedDaysCount,
+        weekDoneCount,
+        plankTotal,
+        deadbugTotal,
+        combinedTotal,
+        last7Days
+      };
+    }
+
+    // JSON Export / Import
+    exportJSON() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        appName: '核心日課｜訓練基地',
+        appVersion: 2,
+        data: this.state
+      };
+      return JSON.stringify(payload, null, 2);
+    }
+
+    validateImportData(rawJsonString) {
+      try {
+        const parsed = JSON.parse(rawJsonString);
+        let dataToVerify = null;
+
+        if (parsed && typeof parsed === 'object') {
+          if (parsed.data && typeof parsed.data === 'object') {
+            dataToVerify = parsed.data;
+          } else if (parsed.version !== undefined || parsed.totals !== undefined || parsed.plankSeconds !== undefined) {
+            dataToVerify = parsed;
+          }
+        }
+
+        if (!dataToVerify || typeof dataToVerify !== 'object') {
+          return { valid: false, error: '檔案格式不符：無法解析為有效的核心日課備份' };
+        }
+
+        // Test normalizer
+        const normalized = normalizeMigratedData(dataToVerify);
+        const wishCount = normalized.wishes.length;
+        const historyCount = normalized.history.length;
+        const daysCount = Object.keys(normalized.days).length;
+        const plankTotal = normalized.totals.plank;
+        const deadbugTotal = normalized.totals.deadbug;
+
+        return {
+          valid: true,
+          normalized,
+          summary: {
+            wishCount,
+            historyCount,
+            daysCount,
+            plankTotal,
+            deadbugTotal,
+            combinedTotal: plankTotal + deadbugTotal
+          }
+        };
+      } catch (err) {
+        return { valid: false, error: 'JSON 語法錯誤：' + (err.message || '無效的 JSON 內容') };
+      }
+    }
+
+    applyImportData(normalizedData) {
+      this.state = normalizedData;
+      this.save('匯入資料');
+      return true;
+    }
+  }
+
+  // Export
+  const AppModel = {
+    STORAGE_KEY,
+    EXERCISE_NAMES,
+    ELIGIBLE_NAMES,
+    CUE_PRESETS,
+    formatSeconds,
+    formatClock,
+    localDateKey,
+    createDefaultState,
+    normalizeMigratedData,
+    ModelStore
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = AppModel;
+  }
+  root.AppModel = AppModel;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
