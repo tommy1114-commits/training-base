@@ -87,6 +87,7 @@
         plank: 20,
         deadbug: 30
       },
+      timedSessions: [],
       sets: [],
       setDefaults: {},
       setBaseline: 0,
@@ -130,6 +131,12 @@
       for (const exercise of Object.keys(SET_NAMES)) {
         const defaults = parsed.setDefaults?.[exercise];
         if (defaults && validSetDefaults(exercise, defaults)) state.setDefaults[exercise] = defaults;
+      }
+      if (Array.isArray(parsed.timedSessions)) {
+        state.timedSessions = parsed.timedSessions.filter(entry => entry &&
+          (Object.hasOwn(EXERCISE_NAMES, entry.exercise) || entry.exercise === 'other') &&
+          Number.isSafeInteger(entry.seconds) && entry.seconds > 0 &&
+          typeof entry.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry.day));
       }
       const records = Array.isArray(parsed.sets) ? parsed.sets : [];
       const baseline = Math.max(0, Math.min(records.length, Math.floor(Number(parsed.setBaseline) || 0)));
@@ -333,11 +340,14 @@
     // Recording practice sessions
     recordPractice(exerciseKey, seconds) {
       const wholeSeconds = Math.floor(seconds);
-      if (wholeSeconds < 1) return { recorded: false, seconds: 0 };
+      if (!Number.isSafeInteger(wholeSeconds) || wholeSeconds < 1) return { recorded: false, seconds: 0 };
 
       const todayKey = localDateKey(new Date());
       // Multiple sessions on the same day accumulate total seconds
       this.state.days[todayKey] = (this.state.days[todayKey] || 0) + wholeSeconds;
+
+      const exercise = Object.hasOwn(EXERCISE_NAMES, exerciseKey) ? exerciseKey : 'other';
+      this.state.timedSessions.push({day: todayKey, exercise, seconds: wholeSeconds});
 
       // Only plank and deadbug contribute to wish totals and action totals
       if (EXERCISE_NAMES[exerciseKey]) {
@@ -507,7 +517,7 @@
         const key = localDateKey(d);
         // Also support potential legacy unpadded keys
         const legacyKey = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-        const seconds = (days[key] || days[legacyKey] || 0);
+        const seconds = (Number(days[key]) || 0) + (key !== legacyKey ? Number(days[legacyKey]) || 0 : 0);
         const done = seconds > 0 || setDays.has(key);
         if (done) weekDoneCount++;
         last7Days.push({

@@ -6,7 +6,7 @@
   <title>核心日課｜訓練基地</title>
   <meta name="theme-color" content="#241b49">
   <meta name="description" content="原創 GBA 像素風居家核心習慣養成基地，每天累積棒式與死蟲式，邁向心願購物獎賞！">
-  <link rel="stylesheet" href="./style.css?v=drawer-safe-bottom">
+  <link rel="stylesheet" href="./style.css?v=practice-calendar">
 </head>
 <body>
   <a href="#choose-exercise" class="skip-link">跳至主要練習控制區</a>
@@ -344,41 +344,26 @@
 
           <!-- Tab 4: 練習紀錄 -->
           <section id="tab-logs" class="tab-content" role="tabpanel" aria-labelledby="tab-logs-btn">
-            <div class="stats-summary-grid">
-              <div class="stat-box">
-                <div class="stat-label">累計完成日</div>
-                <div id="stat-days" class="stat-val">0 天</div>
-              </div>
-              <div class="stat-box">
-                <div class="stat-label">近 7 天完成</div>
-                <div id="stat-week" class="stat-val">0 天</div>
-              </div>
-              <div class="stat-box">
-                <div class="stat-label">合計總時間</div>
-                <div id="stat-combined" class="stat-val">0 秒</div>
-              </div>
+            <div class="log-pair">
+              <div class="stat-box"><div class="stat-label">累計訓練日</div><div id="stat-days" class="stat-val"></div></div>
+              <div class="stat-box"><div class="stat-label">近 7 日完成</div><div id="stat-week" class="stat-val"></div></div>
             </div>
-
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px;">
-              <div class="stat-box">
-                <div class="stat-label">棒式累計</div>
-                <div id="stat-plank" class="stat-val" style="color: var(--mint-300);">0 秒</div>
-              </div>
-              <div class="stat-box">
-                <div class="stat-label">死蟲式累計</div>
-                <div id="stat-deadbug" class="stat-val" style="color: var(--mint-300);">0 秒</div>
-              </div>
+            <div class="log-pair">
+              <section class="stat-box log-category"><h3>計時訓練</h3><strong id="stat-combined" class="stat-val"></strong><div id="timed-log-totals"></div></section>
+              <section class="stat-box log-category"><h3>計組訓練</h3><strong id="stat-sets" class="stat-val"></strong><div id="set-log-totals"></div></section>
             </div>
-
-            <div style="margin-top: 12px;">
-              <div style="font-size: 13px; font-weight: 700; color: var(--purple-200); margin-bottom: 6px;">近 7 天練習日曆</div>
-              <div id="days-strip" class="days-strip">
-                <!-- Rendered via JS -->
+            <section>
+              <h3 class="log-heading">近 7 日練習日曆</h3>
+              <div id="days-strip" class="days-strip"></div>
+              <label class="log-date-picker">查詢其他日期 <input id="log-date" type="date" class="form-control"></label>
+            </section>
+            <section id="day-log" aria-live="polite" aria-atomic="true" class="day-log">
+              <h3 id="day-log-title" class="log-heading"></h3>
+              <div class="log-pair">
+                <div><h4>計時訓練</h4><ul id="day-timed"></ul></div>
+                <div><h4>計組訓練</h4><ul id="day-sets"></ul></div>
               </div>
-            </div>
-            <h3 class="set-log-title">記組訓練</h3>
-            <p id="set-log-totals"></p>
-            <div id="set-log"></div>
+            </section>
           </section>
 
           <!-- Tab 5: 兌換歷史 -->
@@ -424,10 +409,10 @@
   </div>
 
   <!-- Scripts -->
-  <script src="./js/model.js"></script>
+  <script src="./js/model.js?v=practice-calendar"></script>
   <script src="./js/sound.js"></script>
   <script src="./js/scene.js"></script>
   <script src="./js/timer.js"></script>
-  <script src="./js/app.js"></script>
+  <script src="./js/app.js?v=practice-calendar"></script>
 </body>
 </html>

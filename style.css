@@ -1333,3 +1333,15 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   border-radius: 16px;
 }
 .drawer-body { padding-bottom: 32px; scroll-padding-bottom: 32px; }
+
+.log-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.log-category { text-align: left; }
+.log-heading { margin-bottom: 8px; color: var(--yellow-400); font-size: 16px; }
+.log-category h3, .day-log h4 { font-size: 14px; color: var(--purple-200); }
+.log-category > div { font-size: 13px; margin-top: 4px; color: var(--purple-200); }
+.days-strip .day-cell { min-width: 0; min-height: 52px; font: inherit; color: var(--purple-200); cursor: pointer; }
+.days-strip .day-cell[aria-pressed="true"] { border-color: var(--mint-400); background: #484177; }
+.day-log { background: var(--navy-800); border: 1px solid var(--purple-600); border-radius: 8px; padding: 10px; }
+.day-log ul { list-style: none; font-size: 13px; margin-top: 4px; }
+.day-log li { padding: 5px 0; border-top: 1px solid #453963; }
+.log-date-picker { display: grid; gap: 5px; margin-top: 9px; font-size: 14px; }

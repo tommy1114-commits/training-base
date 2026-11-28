@@ -390,43 +390,74 @@
     });
   }
 
+  let selectedLogDay = null;
+
   function renderLogsTab() {
     const stats = store.getStats();
     $('stat-days').textContent = `${stats.completedDaysCount} 天`;
     $('stat-week').textContent = `${stats.weekDoneCount} 天`;
     $('stat-combined').textContent = AppModel.formatSeconds(stats.combinedTotal);
-    $('stat-plank').textContent = AppModel.formatSeconds(stats.plankTotal);
-    $('stat-deadbug').textContent = AppModel.formatSeconds(stats.deadbugTotal);
+    $('stat-sets').textContent = `${store.state.sets.length} 組`;
+    $('timed-log-totals').textContent = `棒式 ${AppModel.formatSeconds(stats.plankTotal)} · 死蟲式 ${AppModel.formatSeconds(stats.deadbugTotal)}`;
 
-    renderSetLog();
-
-    const daysContainer = $('days-strip');
-    daysContainer.innerHTML = '';
-
-    stats.last7Days.forEach(day => {
-      const cell = document.createElement('div');
-      cell.className = `day-cell ${day.isToday ? 'is-today' : ''} ${day.done ? 'done' : ''}`;
-      cell.innerHTML = `
-        <span class="day-weekday">${day.dayOfWeek}</span>
-        <span class="day-check">${day.done ? '✓' : day.dayOfMonth}</span>
-      `;
-      cell.setAttribute('aria-label', `${day.month}月${day.dayOfMonth}日，${day.done ? '已完成' : '未練習'}`);
-      daysContainer.appendChild(cell);
-    });
-  }
-
-  function renderSetLog() {
     const totals = {curl: 0, raise: 0, squat: 0};
     for (const set of store.state.sets) totals[set.exercise]++;
-    $('set-log-totals').textContent = Object.entries(totals)
-      .map(([exercise, count]) => `${AppModel.SET_NAMES[exercise]} ${count} 組`).join(' · ');
-    const rows = store.state.sets.slice().reverse().map(set => {
-      const row = document.createElement('p');
-      const weight = set.weight === null ? '' : ` · 單手 ${set.weight} kg`;
-      row.textContent = `${set.day} · ${AppModel.SET_NAMES[set.exercise]} · ${set.reps} 下${weight}`;
-      return row;
+    $('set-log-totals').textContent = `彎舉 ${totals.curl} 組 · 側平舉 ${totals.raise} 組 · 深蹲 ${totals.squat} 組`;
+
+    const today = stats.last7Days.at(-1);
+    const selected = selectedLogDay ? getLogDay(selectedLogDay) : today;
+    $('log-date').max = today.dateKey;
+    selectedLogDay = selected.dateKey;
+    const buttons = stats.last7Days.map(day => {
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = `day-cell ${day.isToday ? 'is-today' : ''} ${day.done ? 'done' : ''}`;
+      cell.innerHTML = `<span class="day-weekday">${day.dayOfWeek}</span><span class="day-check">${day.dayOfMonth}</span><span aria-hidden="true">${day.done ? '✓' : '·'}</span>`;
+      cell.setAttribute('aria-label', `${day.month}月${day.dayOfMonth}日，${day.done ? '已練習' : '未練習'}`);
+      cell.setAttribute('aria-pressed', String(day.dateKey === selectedLogDay));
+      cell.addEventListener('click', () => {
+        selectedLogDay = day.dateKey;
+        buttons.forEach(button => button.setAttribute('aria-pressed', String(button === cell)));
+        renderDayLog(day);
+      });
+      return cell;
     });
-    $('set-log').replaceChildren(...rows);
+    $('days-strip').replaceChildren(...buttons);
+    renderDayLog(selected);
+  }
+
+  function getLogDay(dateKey) {
+    const [, month, dayOfMonth] = dateKey.split('-').map(Number);
+    const legacyKey = `${dateKey.slice(0, 4)}-${month}-${dayOfMonth}`;
+    const days = store.state.days;
+    const seconds = (Number(days[dateKey]) || 0) + (dateKey !== legacyKey ? Number(days[legacyKey]) || 0 : 0);
+    return {dateKey, month, dayOfMonth, seconds};
+  }
+
+  $('log-date').addEventListener('change', event => {
+    if (!event.target.value || !event.target.validity.valid) return;
+    selectedLogDay = event.target.value;
+    renderLogsTab();
+  });
+
+  function renderDayLog(day) {
+    $('log-date').value = day.dateKey;
+    $('day-log-title').textContent = `${day.month} 月 ${day.dayOfMonth} 日練習明細`;
+    const sessions = store.state.timedSessions.filter(entry => entry.day === day.dateKey);
+    const timedRows = sessions.map(entry =>
+      `${AppModel.EXERCISE_NAMES[entry.exercise] || '核心練習'} · ${AppModel.formatSeconds(entry.seconds)}`);
+    const recorded = sessions.reduce((sum, entry) => sum + entry.seconds, 0);
+    if (day.seconds > recorded) timedRows.unshift(`舊紀錄 · ${AppModel.formatSeconds(day.seconds - recorded)}（未記錄動作）`);
+    const setRows = store.state.sets.filter(set => set.day === day.dateKey).map(set =>
+      `${AppModel.SET_NAMES[set.exercise]} · ${set.reps} 下${set.weight === null ? '' : ` · 單手 ${set.weight} kg`}`);
+    for (const [id, rows] of [['day-timed', timedRows], ['day-sets', setRows]]) {
+      const items = (rows.length ? rows : ['當天沒有紀錄']).map(text => {
+        const item = document.createElement('li');
+        item.textContent = text;
+        return item;
+      });
+      $(id).replaceChildren(...items);
+    }
   }
 
   function renderHistoryTab() {
