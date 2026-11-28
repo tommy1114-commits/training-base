@@ -1323,3 +1323,13 @@ html.drawer-open, html.drawer-open body {
 }
 .drawer-body .time-input-row > label { min-width: 0; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+/* Keep the final form status above the phone's bottom edge. */
+.drawer-backdrop { padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+.drawer-panel {
+  max-height: min(90vh, calc(100vh - 28px));
+  max-height: min(90dvh, calc(100dvh - 16px - max(12px, env(safe-area-inset-bottom, 0px))));
+  border-bottom: 3px solid var(--purple-600);
+  border-radius: 16px;
+}
+.drawer-body { padding-bottom: 32px; scroll-padding-bottom: 32px; }
