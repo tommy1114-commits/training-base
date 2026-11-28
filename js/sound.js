@@ -1,39 +1,39 @@
 /**
  * 核心日課｜訓練基地 - 8-Bit 掌機音效系統 (Web Audio Retro Synth)
- * 預設靜音 (Muted by default)，使用者可主動點擊音效按鈕開啟。
  */
 (function(root) {
   'use strict';
 
   class SoundManager {
     constructor() {
-      this.enabled = false;
       this.ctx = null;
+      this.soundSequence = 0;
     }
 
     init() {
-      if (!this.ctx && typeof AudioContext !== 'undefined') {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        this.ctx = new AudioCtx();
-      }
+      const AudioCtx = root.AudioContext || root.webkitAudioContext;
+      if (!this.ctx && AudioCtx) this.ctx = new AudioCtx();
       if (this.ctx && this.ctx.state === 'suspended') {
-        this.ctx.resume();
+        this.ctx.resume().catch(() => {});
       }
     }
 
-    toggle() {
-      this.enabled = !this.enabled;
-      if (this.enabled) {
-        this.init();
-        this.playBeep(440, 0.08, 'square');
-      }
-      return this.enabled;
+    queueInteraction() {
+      // Unlock audio within the browser's user gesture before deferring the beep.
+      try { this.init(); } catch { return; }
+      const sequence = this.soundSequence;
+      setTimeout(() => {
+        if (sequence === this.soundSequence) {
+          this.playBeep(620, 0.045, 'triangle');
+        }
+      }, 0);
     }
 
     playBeep(freq = 440, duration = 0.08, type = 'square') {
-      if (!this.enabled) return;
       try {
         this.init();
+        if (!this.ctx) return;
+        this.soundSequence++;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = type;
@@ -57,7 +57,6 @@
     }
 
     playStart() {
-      if (!this.enabled) return;
       this.playBeep(392, 0.08, 'triangle');
       setTimeout(() => this.playBeep(587.33, 0.12, 'square'), 80);
     }
@@ -71,7 +70,6 @@
     }
 
     playVictory() {
-      if (!this.enabled) return;
       const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
       notes.forEach((freq, idx) => {
         setTimeout(() => this.playBeep(freq, 0.14, 'square'), idx * 100);

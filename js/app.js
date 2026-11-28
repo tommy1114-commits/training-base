@@ -20,6 +20,21 @@
   let editingWishId = null;
   let confirmDialogCallback = null;
 
+  // Capture interactions before specific handlers choose a more descriptive sound.
+  document.addEventListener('click', event => {
+    if (!(event.target instanceof Element)) return;
+    const control = event.target.closest('button, summary, a[href], select, input[type="file"], input[type="checkbox"], input[type="radio"]');
+    if (control && !control.matches(':disabled, [aria-disabled="true"]')) {
+      sound.queueInteraction();
+    }
+  }, true);
+  document.addEventListener('submit', () => sound.queueInteraction(), true);
+  document.addEventListener('change', event => {
+    if (event.target.matches('select, input:not([type="checkbox"]):not([type="radio"]), textarea')) {
+      sound.queueInteraction();
+    }
+  }, true);
+
   // Initialize Practice Timer
   const timer = new PracticeTimer({
     onTick: handleTimerTick,
@@ -260,6 +275,7 @@
   }
 
   function handlePracticeComplete({ plan, moveKey, seconds, completedFull }) {
+    scene.flash();
     const result = store.recordPractice(plan, seconds);
     renderStorageWarning();
     renderRewardPanel();
@@ -503,14 +519,49 @@
      ========================================================================== */
 
   // Sound Toggle Button
-  $('btn-sound').addEventListener('click', () => {
-    const isOn = sound.toggle();
-    $('sound-icon').textContent = isOn ? '🔊' : '🔇';
-    $('btn-sound').classList.toggle('active', isOn);
+  const music = $('background-music');
+  const musicButton = $('btn-music');
+
+  function renderMusicState() {
+    const playing = !music.paused;
+    musicButton.setAttribute('aria-pressed', String(playing));
+    musicButton.classList.toggle('active', playing);
+    document.querySelector('.scene-stage').classList.toggle('music-playing', playing);
+  }
+
+  let waitingForMusicGesture = true;
+
+  async function playBackgroundMusic(automatic = false) {
+    $('music-status').textContent = '';
+    try {
+      await music.play();
+      waitingForMusicGesture = false;
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      if (automatic && error.name === 'NotAllowedError') return;
+      waitingForMusicGesture = false;
+      $('music-status').textContent = '目前無法播放背景音樂。';
+    }
+    renderMusicState();
+  }
+
+  music.addEventListener('play', renderMusicState);
+  music.addEventListener('pause', renderMusicState);
+  musicButton.addEventListener('click', () => {
+    waitingForMusicGesture = false;
+    if (music.paused) playBackgroundMusic();
+    else music.pause();
   });
 
+  document.addEventListener('click', event => {
+    if (!waitingForMusicGesture || !event.isTrusted || musicButton.contains(event.target)) return;
+    waitingForMusicGesture = false;
+    if (music.paused) playBackgroundMusic();
+  }, true);
+  playBackgroundMusic(true);
+
   // Action Cards Switching
-  function switchActionPlan(planKey) {
+  function switchActionPlan(planKey, playSound = false) {
     if (timer.mode === 'running' || timer.mode === 'paused') return;
     activePlan = planKey;
     sessionSets = 0;
@@ -530,14 +581,14 @@
     } else {
       timer.setPlan(planKey, store.state.settings);
     }
-    sound.playActionSelect();
+    if (playSound) sound.playActionSelect();
     renderPlayerControls();
   }
 
   $$('.action-card').forEach(button => {
     button.addEventListener('click', () => {
       if (timer.mode === 'running' || timer.mode === 'paused') return;
-      switchActionPlan(button.dataset.plan);
+      switchActionPlan(button.dataset.plan, true);
       $('exercise-picker').open = false;
       (AppModel.SET_NAMES[activePlan] ? $('set-reps') : $('main-start')).focus({preventScroll:true});
     });
@@ -550,6 +601,7 @@
     const set = store.recordSet(activePlan, reps, weight);
     if (!set) return;
     sessionSets++;
+    scene.flash();
     renderStorageWarning();
     renderPlayerControls();
     renderLogsTab();
@@ -635,10 +687,14 @@
   $('btn-menu').addEventListener('click', () => openDrawer());
   $('btn-close-drawer').addEventListener('click', closeDrawer);
   $('main-drawer').addEventListener('click', e => {
-    if (e.target === $('main-drawer')) closeDrawer();
+    if (e.target === $('main-drawer')) {
+      sound.queueInteraction();
+      closeDrawer();
+    }
   });
   window.addEventListener('keydown', e => {
     if (e.key === 'Escape' && $('main-drawer').classList.contains('open')) {
+      sound.queueInteraction();
       closeDrawer();
     }
   });
