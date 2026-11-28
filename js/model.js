@@ -38,6 +38,10 @@
     '下班回到家'
   ];
 
+  function makeRecordId() {
+    return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+  }
+
   function formatSeconds(totalSec) {
     const sec = Math.max(0, Math.floor(totalSec || 0));
     const mins = Math.floor(sec / 60);
@@ -143,7 +147,7 @@
       records.forEach((entry, index) => {
         if (!entry || !validSet(entry.exercise, entry.reps, entry.weight) ||
             typeof entry.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(entry.day)) return;
-        state.sets.push({ exercise: entry.exercise, reps: entry.reps, weight: entry.weight, day: entry.day });
+        state.sets.push({ exercise: entry.exercise, reps: entry.reps, weight: entry.weight, day: entry.day, ...(typeof entry.id === 'string' ? {id: entry.id} : {}) });
         if (index < baseline) state.setBaseline++;
       });
       if (Object.hasOwn(EXERCISE_NAMES, parsed.lastAction) || Object.hasOwn(SET_NAMES, parsed.lastAction)) {
@@ -251,6 +255,7 @@
         this.storage.setItem(STORAGE_KEY, payload);
         this.storageAvailable = true;
         this.pendingChanges.clear();
+        this.onSaved?.();
         return true;
       } catch (err) {
         console.warn('Storage write failed:', err);
@@ -320,7 +325,7 @@
 
     recordSet(exercise, reps, weight = null) {
       if (!validSet(exercise, reps, weight)) return null;
-      const set = {exercise, reps, weight, day: localDateKey()};
+      const set = {exercise, reps, weight, day: localDateKey(), id: globalThis.crypto?.randomUUID?.() ?? makeRecordId()};
       this.state.sets.push(set);
       this.save('訓練組數');
       return set;
@@ -347,7 +352,7 @@
       this.state.days[todayKey] = (this.state.days[todayKey] || 0) + wholeSeconds;
 
       const exercise = Object.hasOwn(EXERCISE_NAMES, exerciseKey) ? exerciseKey : 'other';
-      this.state.timedSessions.push({day: todayKey, exercise, seconds: wholeSeconds});
+      this.state.timedSessions.push({day: todayKey, exercise, seconds: wholeSeconds, id: globalThis.crypto?.randomUUID?.() ?? makeRecordId()});
 
       // Only plank and deadbug contribute to wish totals and action totals
       if (EXERCISE_NAMES[exerciseKey]) {

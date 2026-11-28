@@ -952,6 +952,26 @@
     hideConfirmDialog();
   });
 
+  window.trainingCloud = {
+    snapshot: () => store.state,
+    ready: () => timer.mode !== 'running' && timer.mode !== 'paused' &&
+      !document.activeElement?.matches('.drawer-body input, .drawer-body select, .set-form input'),
+    onChange: callback => { store.onSaved = callback; },
+    apply(state) {
+      store.applyImportData(state);
+      renderStorageWarning();
+      switchActionPlan(store.state.lastAction);
+      renderHabitCue();
+      renderRewardPanel();
+      renderWishesTab();
+      renderLogsTab();
+      renderHistoryTab();
+      renderTimerTab();
+      renderCueTab();
+      return store.storageAvailable;
+    }
+  };
+
   // Initial UI Render
   switchActionPlan(store.state.lastAction);
   syncWishTargetFields();
