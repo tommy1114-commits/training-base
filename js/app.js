@@ -586,6 +586,7 @@
 
   // Drawer Opening & Closing
   function openDrawer(tabId = 'tab-cue') {
+    document.documentElement.classList.add('drawer-open');
     $('main-drawer').classList.add('open');
     $('main-drawer').setAttribute('aria-hidden', 'false');
     $('btn-menu').setAttribute('aria-expanded', 'true');
@@ -593,6 +594,7 @@
   }
 
   function closeDrawer() {
+    document.documentElement.classList.remove('drawer-open');
     $('main-drawer').classList.remove('open');
     $('main-drawer').setAttribute('aria-hidden', 'true');
     $('btn-menu').setAttribute('aria-expanded', 'false');

@@ -1298,3 +1298,27 @@ body {
 [data-move="curl"] #scene-clock-value,
 [data-move="raise"] #scene-clock-value,
 [data-move="squat"] #scene-clock-value { font-size: clamp(16px, 4.2vw, 26px); }
+
+/* The drawer is the only vertical scroll area while its menu is open. */
+html.drawer-open, html.drawer-open body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.drawer-backdrop { overflow: hidden; overscroll-behavior: none; }
+.drawer-panel {
+  min-width: 0;
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+}
+.drawer-body {
+  min-width: 0;
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+  overflow-wrap: anywhere;
+}
+.drawer-body .form-control, .drawer-body .form-select {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 16px;
+}
+.drawer-body .time-input-row > label { min-width: 0; }
