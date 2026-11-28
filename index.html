@@ -6,7 +6,7 @@
   <title>核心日課｜訓練基地</title>
   <meta name="theme-color" content="#241b49">
   <meta name="description" content="原創 GBA 像素風居家核心習慣養成基地，每天累積棒式與死蟲式，邁向心願購物獎賞！">
-  <link rel="stylesheet" href="./style.css?v=practice-calendar">
+  <link rel="stylesheet" href="./style.css?v=rest-pushup">
 </head>
 <body>
   <a href="#choose-exercise" class="skip-link">跳至主要練習控制區</a>
@@ -43,6 +43,7 @@
         <img class="scene-art scene-art-strength" data-exercise="curl" data-src="./assets/base-curl.png" alt="" decoding="async" loading="lazy">
         <img class="scene-art scene-art-strength" data-exercise="raise" data-src="./assets/base-raise.png" alt="" decoding="async" loading="lazy">
         <img class="scene-art scene-art-strength" data-exercise="squat" data-src="./assets/base-squat.png" alt="" decoding="async" loading="lazy">
+        <img class="scene-art scene-art-strength" data-exercise="pushup" data-src="./assets/base-pushup.png" alt="" decoding="async" loading="lazy">
         <div class="scene-clock">
           <span id="scene-hud-label" hidden>本次完成</span>
           <span id="scene-clock-value" role="timer">00:20</span>
@@ -95,6 +96,7 @@
             <button class="action-card" type="button" aria-pressed="false" data-plan="curl">啞鈴二頭彎舉</button>
             <button class="action-card" type="button" aria-pressed="false" data-plan="raise">啞鈴側平舉</button>
           </div>
+          <button class="action-card squat-card" type="button" aria-pressed="false" data-plan="pushup">伏地挺身</button>
           <h2>下肢艙</h2>
           <button class="action-card squat-card" type="button" aria-pressed="false" data-plan="squat">徒手深蹲</button>
         </div>
@@ -125,6 +127,19 @@
 
       <!-- Practice Feedback Toast Banner -->
       <div id="practice-feedback" class="feedback-banner" role="status" aria-live="polite" hidden></div>
+
+      <details id="rest-panel" class="exercise-picker rest-panel">
+        <summary>組間休息 <span id="rest-clock" role="timer">01:00</span></summary>
+        <form id="rest-form" class="rest-form">
+          <label for="rest-duration">休息秒數</label>
+          <input id="rest-duration" class="form-control" type="number" min="1" max="3599" step="1" inputmode="numeric" required value="60">
+          <div class="rest-actions">
+            <button id="rest-start" class="btn-secondary" type="submit">開始倒數</button>
+            <button id="rest-reset" class="btn-secondary" type="button">重設</button>
+          </div>
+          <p id="rest-status" role="status"></p>
+        </form>
+      </details>
 
       <!-- Wish Reward Armored Panel -->
       <section class="reward-panel" aria-label="願望獎賞進度">
@@ -265,6 +280,7 @@
                 <option value="curl">啞鈴二頭彎舉</option>
                 <option value="raise">啞鈴側平舉</option>
                 <option value="squat">徒手深蹲</option>
+                <option value="pushup">伏地挺身</option>
               </select>
               <label id="set-default-weight-field">單手重量（kg）
                 <input id="set-default-weight" class="form-control" type="number" inputmode="decimal" min="0.01" max="999" step="0.01" placeholder="留空沿用上次">
@@ -427,11 +443,11 @@
   </div>
 
   <!-- Scripts -->
-  <script src="./js/model.js?v=cloud-sync"></script>
+  <script src="./js/model.js?v=rest-pushup"></script>
   <script src="./js/sound.js"></script>
   <script src="./js/scene.js"></script>
-  <script src="./js/timer.js"></script>
-  <script src="./js/app.js?v=sheets-sync"></script>
+  <script src="./js/timer.js?v=rest-pushup"></script>
+  <script src="./js/app.js?v=rest-pushup"></script>
   <script type="module" src="./js/cloud.js?v=sheets-sync"></script>
 </body>
 </html>

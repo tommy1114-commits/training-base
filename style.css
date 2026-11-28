@@ -1345,3 +1345,13 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .day-log ul { list-style: none; font-size: 13px; margin-top: 4px; }
 .day-log li { padding: 5px 0; border-top: 1px solid #453963; }
 .log-date-picker { display: grid; gap: 5px; margin-top: 9px; font-size: 14px; }
+
+.rest-panel #rest-clock { margin-left: auto; color: var(--mint-400); font-variant-numeric: tabular-nums; }
+.rest-form { display: grid; gap: 8px; padding: 0 12px 12px; }
+.rest-form input { font-size: 18px; }
+.rest-actions { display: flex; gap: 8px; }
+.rest-actions button { flex: 1; }
+.rest-form [role="status"]:empty { display: none; }
+[data-move="pushup"] [data-exercise="pushup"] { opacity: 1; }
+[data-move="pushup"] .scene-energy { display: none; }
+[data-move="pushup"] #scene-clock-value { font-size: clamp(16px, 4.2vw, 26px); }

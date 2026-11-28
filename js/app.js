@@ -297,7 +297,7 @@
   function fillSetDefaultsForm() {
     const exercise = $('set-default-exercise').value;
     const defaults = store.state.setDefaults[exercise];
-    const bodyweight = exercise === 'squat';
+    const bodyweight = AppModel.isBodyweight(exercise);
     $('set-default-weight-field').hidden = bodyweight;
     $('set-default-weight').disabled = bodyweight;
     $('set-default-weight').value = defaults?.weight ?? '';
@@ -309,7 +309,7 @@
   function fillSetPractice(exercise) {
     const previous = store.state.sets.findLast(set => set.exercise === exercise);
     const defaults = store.state.setDefaults[exercise];
-    const bodyweight = exercise === 'squat';
+    const bodyweight = AppModel.isBodyweight(exercise);
     $('set-weight-field').hidden = bodyweight;
     $('set-weight').disabled = bodyweight;
     $('set-weight').value = defaults?.weight ?? previous?.weight ?? '';
@@ -321,7 +321,7 @@
     event.preventDefault();
     const exercise = $('set-default-exercise').value;
     const defaults = {
-      weight: exercise === 'squat' || !$('set-default-weight').value ? null : $('set-default-weight').valueAsNumber,
+      weight: AppModel.isBodyweight(exercise) || !$('set-default-weight').value ? null : $('set-default-weight').valueAsNumber,
       reps: $('set-default-reps').value ? $('set-default-reps').valueAsNumber : null,
       groups: $('set-default-groups').valueAsNumber
     };
@@ -400,9 +400,9 @@
     $('stat-sets').textContent = `${store.state.sets.length} 組`;
     $('timed-log-totals').textContent = `棒式 ${AppModel.formatSeconds(stats.plankTotal)} · 死蟲式 ${AppModel.formatSeconds(stats.deadbugTotal)}`;
 
-    const totals = {curl: 0, raise: 0, squat: 0};
+    const totals = {curl: 0, raise: 0, squat: 0, pushup: 0};
     for (const set of store.state.sets) totals[set.exercise]++;
-    $('set-log-totals').textContent = `彎舉 ${totals.curl} 組 · 側平舉 ${totals.raise} 組 · 深蹲 ${totals.squat} 組`;
+    $('set-log-totals').textContent = `彎舉 ${totals.curl} 組 · 側平舉 ${totals.raise} 組 · 深蹲 ${totals.squat} 組 · 伏地挺身 ${totals.pushup} 組`;
 
     const today = stats.last7Days.at(-1);
     const selected = selectedLogDay ? getLogDay(selectedLogDay) : today;
@@ -546,7 +546,7 @@
   $('set-form').addEventListener('submit', event => {
     event.preventDefault();
     const reps = $('set-reps').valueAsNumber;
-    const weight = activePlan === 'squat' ? null : $('set-weight').valueAsNumber;
+    const weight = AppModel.isBodyweight(activePlan) ? null : $('set-weight').valueAsNumber;
     const set = store.recordSet(activePlan, reps, weight);
     if (!set) return;
     sessionSets++;
@@ -971,6 +971,33 @@
       return store.storageAvailable;
     }
   };
+
+  const restInput = $('rest-duration');
+  const restTimer = new PracticeTimer({
+    onTick: info => {
+      $('rest-clock').textContent = AppModel.formatClock(info.totalRemaining);
+    },
+    onStateChange: mode => {
+      $('rest-start').textContent = {ready:'開始倒數', running:'暫停', paused:'繼續倒數', done:'再計一次'}[mode];
+      restInput.disabled = mode === 'running' || mode === 'paused';
+      $('rest-status').textContent = {ready:'', running:'', paused:'已暫停', done:'休息結束'}[mode];
+      if (mode === 'done') sound.playVictory();
+    }
+  });
+  restTimer.setPlan('rest', {rest: restInput.valueAsNumber});
+  restInput.addEventListener('input', () => {
+    if (restInput.validity.valid) restTimer.setPlan('rest', {rest: restInput.valueAsNumber});
+  });
+  $('rest-form').addEventListener('submit', event => {
+    event.preventDefault();
+    if (restTimer.mode === 'running') restTimer.pause();
+    else if (restTimer.mode === 'paused') restTimer.resume();
+    else restTimer.start();
+  });
+  $('rest-reset').addEventListener('click', () => restTimer.reset());
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) restTimer.tick();
+  });
 
   // Initial UI Render
   switchActionPlan(store.state.lastAction);

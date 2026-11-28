@@ -61,7 +61,10 @@
         return false;
       }
       this.plan = planKey;
-      if (planKey === 'plank') {
+      if (planKey === 'rest') {
+        this.totalDuration = Math.max(1, Math.floor(settings.rest || 60));
+        this.routine = [['rest', this.totalDuration]];
+      } else if (planKey === 'plank') {
         this.totalDuration = Math.max(1, Math.floor(settings.plank || 20));
         this.routine = [['plank', this.totalDuration]];
       } else if (planKey === 'deadbug') {
@@ -102,6 +105,7 @@
     pause() {
       if (this.mode !== 'running') return;
       this.tick();
+      if (this.mode !== 'running') return;
       clearInterval(this.timerId);
       this.timerId = null;
       this.mode = 'paused';

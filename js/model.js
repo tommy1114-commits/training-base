@@ -11,7 +11,7 @@
     deadbug: '死蟲式'
   };
 
-  const SET_NAMES = {curl: '啞鈴二頭彎舉', raise: '啞鈴側平舉', squat: '徒手深蹲'};
+  const SET_NAMES = {curl: '啞鈴二頭彎舉', raise: '啞鈴側平舉', squat: '徒手深蹲', pushup: '伏地挺身'};
   const SET_KINDS = {
     'sets-all': ['curl', 'raise', 'squat'],
     'sets-upper': ['curl', 'raise'],
@@ -25,7 +25,9 @@
     'sets-upper': '彎舉＋側平舉',
     'sets-curl-squat': '彎舉＋深蹲',
     'sets-raise-squat': '側平舉＋深蹲',
-    ...SET_NAMES,
+    curl: SET_NAMES.curl,
+    raise: SET_NAMES.raise,
+    squat: SET_NAMES.squat,
     both: '棒式＋死蟲式',
     plank: '只算棒式',
     deadbug: '只算死蟲式'
@@ -201,16 +203,20 @@
     return state;
   }
 
+  function isBodyweight(exercise) {
+    return exercise === 'squat' || exercise === 'pushup';
+  }
+
   function validSet(exercise, reps, weight) {
     return Object.hasOwn(SET_NAMES, exercise) && Number.isSafeInteger(reps) && reps >= 1 && reps <= 999 &&
-      (exercise === 'squat' ? weight === null : Number.isFinite(weight) && weight > 0 && weight <= 999);
+      (isBodyweight(exercise) ? weight === null : Number.isFinite(weight) && weight > 0 && weight <= 999);
   }
 
   function validSetDefaults(exercise, {reps, weight, groups}) {
     return Object.hasOwn(SET_NAMES, exercise) &&
       Number.isSafeInteger(groups) && groups >= 1 && groups <= 999 &&
       (reps === null || Number.isSafeInteger(reps) && reps >= 1 && reps <= 999) &&
-      (weight === null || exercise !== 'squat' && Number.isFinite(weight) && weight > 0 && weight <= 999);
+      (weight === null || !isBodyweight(exercise) && Number.isFinite(weight) && weight > 0 && weight <= 999);
   }
 
   class ModelStore {
@@ -615,6 +621,7 @@
     ELIGIBLE_NAMES,
     SET_NAMES,
     isSetKind,
+    isBodyweight,
     CUE_PRESETS,
     formatSeconds,
     formatClock,
