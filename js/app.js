@@ -14,7 +14,9 @@
 
   const scene = new TrainingBaseScene($('base-scene'));
 
-  let activePlan = 'plank'; // 'plank', 'deadbug', 'routine-120', 'routine-30'
+  let activePlan = 'plank';
+  let sessionSets = 0;
+  let setFeedbackTimeout;
   let editingWishId = null;
   let confirmDialogCallback = null;
 
@@ -47,19 +49,29 @@
     $('cue-display').textContent = store.getCueSentence();
   }
 
+  function formatWishAmount(wish, amount) {
+    return AppModel.isSetKind(wish.kind) ? `${amount} 組` : AppModel.formatSeconds(amount);
+  }
+
+  function wishTrainingTitle(wish) {
+    return AppModel.EXERCISE_NAMES[wish.kind] || AppModel.ELIGIBLE_NAMES[wish.kind] || AppModel.ELIGIBLE_NAMES.both;
+  }
+
   function renderRewardPanel() {
     const wish = store.getActiveWish();
+    renderHomeWishes(wish);
     const wishNameEl = $('reward-wish-name');
     const clockEl = $('reward-clock');
-    const tagEl = $('reward-eligible-tag');
+    const trainingTitleEl = $('reward-training-title');
+    wishNameEl.hidden = !wish;
     const detailEl = $('reward-detail-text');
     const linkEl = $('reward-product-link');
     const redeemBtn = $('btn-redeem');
 
     if (!wish) {
-      wishNameEl.textContent = '尚未設定購物願望';
+      trainingTitleEl.textContent = '尚未設定購物願望';
+      wishNameEl.textContent = '';
       clockEl.textContent = '0:00 / 0:00';
-      tagEl.textContent = '無';
       detailEl.textContent = '點擊右上選單 ≡ 到「願望清單」新增想買的東西。';
       linkEl.hidden = true;
       redeemBtn.hidden = true;
@@ -68,22 +80,24 @@
       return;
     }
 
-    const earned = store.getEarnedTime(wish);
+    const earned = store.getEarnedProgress(wish);
     const target = wish.target;
     const remaining = Math.max(0, target - earned);
     const isUnlocked = earned >= target;
 
+    trainingTitleEl.textContent = wishTrainingTitle(wish);
     wishNameEl.textContent = wish.name;
-    clockEl.textContent = `${AppModel.formatClock(earned)} / ${AppModel.formatClock(target)}`;
-    tagEl.textContent = AppModel.ELIGIBLE_NAMES[wish.kind] || '棒式＋死蟲式';
+    clockEl.textContent = AppModel.isSetKind(wish.kind)
+      ? `${earned} / ${target} 組`
+      : `${AppModel.formatClock(earned)} / ${AppModel.formatClock(target)}`;
 
     if (isUnlocked) {
-      detailEl.textContent = `已累積 ${AppModel.formatSeconds(earned)} · 🎉 目標已解鎖！`;
+      detailEl.textContent = `已累積 ${formatWishAmount(wish, earned)} · 🎉 目標已解鎖！`;
       detailEl.style.color = 'var(--yellow-400)';
       redeemBtn.hidden = false;
       redeemBtn.dataset.wishId = wish.id;
     } else {
-      detailEl.textContent = `已累積 ${AppModel.formatSeconds(earned)} · 還差 ${AppModel.formatSeconds(remaining)}`;
+      detailEl.textContent = `已累積 ${formatWishAmount(wish, earned)} · 還差 ${formatWishAmount(wish, remaining)}`;
       detailEl.style.color = 'var(--purple-200)';
       redeemBtn.hidden = true;
       redeemBtn.removeAttribute('data-wish-id');
@@ -99,6 +113,41 @@
     const ratio = Math.min(1, target > 0 ? (earned / target) : 0);
     updateSegmentedBar(earned, target);
     updateBatteries(ratio);
+  }
+
+  function renderHomeWishes(active) {
+    const list = $('home-wishes');
+    const focusedId = list.contains(document.activeElement) ? document.activeElement.dataset.wishId : null;
+    const buttons = store.state.wishes.filter(wish => !wish.archived && wish.id !== active?.id).map(wish => {
+      const earned = store.getEarnedProgress(wish);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'home-wish';
+      button.dataset.wishId = wish.id;
+
+      const title = document.createElement('strong');
+      title.textContent = wishTrainingTitle(wish);
+      const name = document.createElement('span');
+      name.className = 'reward-subtitle';
+      name.textContent = wish.name;
+      const progress = document.createElement('span');
+      progress.className = 'reward-accumulation';
+      progress.textContent = earned >= wish.target
+        ? '已解鎖'
+        : `${formatWishAmount(wish, earned)} / ${formatWishAmount(wish, wish.target)}`;
+      button.append(title, progress, name);
+      button.addEventListener('click', () => {
+        store.setActiveWish(wish.id);
+        renderRewardPanel();
+        renderWishesTab();
+        renderStorageWarning();
+        $('reward-training-title').focus({preventScroll: true});
+      });
+      return button;
+    });
+    list.replaceChildren(...buttons);
+    list.hidden = buttons.length === 0;
+    if (focusedId) buttons.find(button => button.dataset.wishId === focusedId)?.focus({preventScroll: true});
   }
 
   function updateSegmentedBar(current, target) {
@@ -127,6 +176,19 @@
   }
 
   function renderPlayerControls() {
+    const setName = AppModel.SET_NAMES[activePlan];
+    const isSet = Boolean(setName);
+    $('main-start').hidden = isSet;
+    $('set-form').hidden = !isSet;
+    $('scene-hud-label').hidden = !isSet;
+
+    if (isSet) {
+      $('btn-finish-early').hidden = true;
+      $('telemetry-phase').textContent = setName;
+      $('telemetry-hint').textContent = '做完一組後，填入實際次數並記錄。';
+      scene.setState({move: activePlan, mode: 'ready', clockText: `${sessionSets} / ${store.state.setDefaults[activePlan]?.groups ?? 3} 組`, progressRatio: 0});
+      return;
+    }
     const info = timer.getInfo();
     const startBtn = $('main-start');
     const finishBtn = $('btn-finish-early');
@@ -170,9 +232,6 @@
     // Disable Action Cards while running or paused
     const inProgress = info.mode === 'running' || info.mode === 'paused';
     $$('.action-card').forEach(btn => {
-      btn.disabled = inProgress;
-    });
-    $$('.btn-routine').forEach(btn => {
       btn.disabled = inProgress;
     });
 
@@ -235,7 +294,48 @@
     preview.textContent = store.getCueSentence();
   }
 
+  function fillSetDefaultsForm() {
+    const exercise = $('set-default-exercise').value;
+    const defaults = store.state.setDefaults[exercise];
+    const bodyweight = exercise === 'squat';
+    $('set-default-weight-field').hidden = bodyweight;
+    $('set-default-weight').disabled = bodyweight;
+    $('set-default-weight').value = defaults?.weight ?? '';
+    $('set-default-reps').value = defaults?.reps ?? '';
+    $('set-default-groups').value = defaults?.groups ?? 3;
+    $('set-default-status').textContent = '';
+  }
+
+  function fillSetPractice(exercise) {
+    const previous = store.state.sets.findLast(set => set.exercise === exercise);
+    const defaults = store.state.setDefaults[exercise];
+    const bodyweight = exercise === 'squat';
+    $('set-weight-field').hidden = bodyweight;
+    $('set-weight').disabled = bodyweight;
+    $('set-weight').value = defaults?.weight ?? previous?.weight ?? '';
+    $('set-reps').value = defaults?.reps ?? previous?.reps ?? '';
+  }
+
+  $('set-default-exercise').addEventListener('change', fillSetDefaultsForm);
+  $('form-set-defaults').addEventListener('submit', event => {
+    event.preventDefault();
+    const exercise = $('set-default-exercise').value;
+    const defaults = {
+      weight: exercise === 'squat' || !$('set-default-weight').value ? null : $('set-default-weight').valueAsNumber,
+      reps: $('set-default-reps').value ? $('set-default-reps').valueAsNumber : null,
+      groups: $('set-default-groups').valueAsNumber
+    };
+    if (!store.updateSetDefaults(exercise, defaults)) return;
+    if (activePlan === exercise) {
+      fillSetPractice(exercise);
+      renderPlayerControls();
+    }
+    renderStorageWarning();
+    $('set-default-status').textContent = $('storage-warning').hidden ? '記組設定已儲存。' : '目前無法寫入瀏覽器紀錄。';
+  });
+
   function renderTimerTab() {
+    fillSetDefaultsForm();
     const { plank, deadbug } = store.state.settings;
     $('timer-plank-min').value = Math.floor(plank / 60);
     $('timer-plank-sec').value = plank % 60;
@@ -255,7 +355,7 @@
     store.state.wishes.forEach((wish, idx) => {
       const card = document.createElement('article');
       const isActiveHome = wish.id === store.state.activeId && !wish.archived;
-      const earned = store.getEarnedTime(wish);
+      const earned = store.getEarnedProgress(wish);
       const remaining = Math.max(0, wish.target - earned);
       const isUnlocked = earned >= wish.target;
 
@@ -271,18 +371,18 @@
           <div>${stateBadge}</div>
         </div>
         <div class="wish-card-meta">
-          ${AppModel.ELIGIBLE_NAMES[wish.kind] || '棒式＋死蟲式'} · 目標 ${AppModel.formatSeconds(wish.target)} · 已累積 ${AppModel.formatSeconds(earned)}
-          ${remaining > 0 ? `· 還差 ${AppModel.formatSeconds(remaining)}` : ''}
+          ${AppModel.ELIGIBLE_NAMES[wish.kind] || '棒式＋死蟲式'} · 目標 ${formatWishAmount(wish, wish.target)} · 已累積 ${formatWishAmount(wish, earned)}
+          ${remaining > 0 ? `· 還差 ${formatWishAmount(wish, remaining)}` : ''}
           ${wish.budget ? `· 預算 ${escapeHtml(wish.budget)}` : ''}
         </div>
         ${wish.note ? `<div style="font-size: 12px; color: var(--purple-200);">備註：${escapeHtml(wish.note)}</div>` : ''}
         <div class="wish-card-actions">
-          ${!wish.archived && !isActiveHome ? `<button type="button" class="btn-tiny" data-action="set-home" data-id="${wish.id}">設為首頁</button>` : ''}
-          <button type="button" class="btn-tiny" data-action="edit" data-id="${wish.id}">編輯</button>
+          ${!wish.archived && !isActiveHome ? `<button type="button" class="btn-tiny" data-action="set-home" data-id="${escapeHtml(wish.id)}">設為首頁</button>` : ''}
+          <button type="button" class="btn-tiny" data-action="edit" data-id="${escapeHtml(wish.id)}">編輯</button>
           <button type="button" class="btn-tiny" data-action="up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''}>▲ 上移</button>
           <button type="button" class="btn-tiny" data-action="down" data-idx="${idx}" ${idx === store.state.wishes.length - 1 ? 'disabled' : ''}>▼ 下移</button>
-          <button type="button" class="btn-tiny" data-action="${wish.archived ? 'restore' : 'archive'}" data-id="${wish.id}">${wish.archived ? '還原' : '封存'}</button>
-          ${wish.url ? `<a href="${escapeHtml(wish.url)}" target="_blank" rel="noopener noreferrer" class="btn-tiny" style="text-decoration: none;">查看連結</a>` : ''}
+          <button type="button" class="btn-tiny" data-action="${wish.archived ? 'restore' : 'archive'}" data-id="${escapeHtml(wish.id)}">${wish.archived ? '還原' : '封存'}</button>
+          ${/^https?:\/\//i.test(wish.url) ? `<a href="${escapeHtml(wish.url)}" target="_blank" rel="noopener noreferrer" class="btn-tiny" style="text-decoration: none;">查看連結</a>` : ''}
         </div>
       `;
 
@@ -298,6 +398,8 @@
     $('stat-plank').textContent = AppModel.formatSeconds(stats.plankTotal);
     $('stat-deadbug').textContent = AppModel.formatSeconds(stats.deadbugTotal);
 
+    renderSetLog();
+
     const daysContainer = $('days-strip');
     daysContainer.innerHTML = '';
 
@@ -308,9 +410,23 @@
         <span class="day-weekday">${day.dayOfWeek}</span>
         <span class="day-check">${day.done ? '✓' : day.dayOfMonth}</span>
       `;
-      cell.setAttribute('aria-label', `${day.month}月${day.dayOfMonth}日，${day.done ? '已完成 ' + AppModel.formatSeconds(day.seconds) : '未練習'}`);
+      cell.setAttribute('aria-label', `${day.month}月${day.dayOfMonth}日，${day.done ? '已完成' : '未練習'}`);
       daysContainer.appendChild(cell);
     });
+  }
+
+  function renderSetLog() {
+    const totals = {curl: 0, raise: 0, squat: 0};
+    for (const set of store.state.sets) totals[set.exercise]++;
+    $('set-log-totals').textContent = Object.entries(totals)
+      .map(([exercise, count]) => `${AppModel.SET_NAMES[exercise]} ${count} 組`).join(' · ');
+    const rows = store.state.sets.slice().reverse().map(set => {
+      const row = document.createElement('p');
+      const weight = set.weight === null ? '' : ` · 單手 ${set.weight} kg`;
+      row.textContent = `${set.day} · ${AppModel.SET_NAMES[set.exercise]} · ${set.reps} 下${weight}`;
+      return row;
+    });
+    $('set-log').replaceChildren(...rows);
   }
 
   function renderHistoryTab() {
@@ -332,7 +448,7 @@
       div.innerHTML = `
         <div class="history-name">🎁 ${escapeHtml(item.name)}</div>
         <div class="history-details">
-          目標時間：${AppModel.formatSeconds(item.target)} · 計入動作：${AppModel.ELIGIBLE_NAMES[item.kind] || '棒式＋死蟲式'}
+          目標：${formatWishAmount(item, item.target)} · 計入動作：${AppModel.ELIGIBLE_NAMES[item.kind] || '棒式＋死蟲式'}
           ${item.budget ? `· 預算：${escapeHtml(item.budget)}` : ''}
         </div>
         <div style="font-size: 11px; color: var(--yellow-400);">兌換時間：${dateStr}</div>
@@ -366,27 +482,56 @@
   function switchActionPlan(planKey) {
     if (timer.mode === 'running' || timer.mode === 'paused') return;
     activePlan = planKey;
+    sessionSets = 0;
+    store.rememberAction(planKey);
+    renderStorageWarning();
+    $('selected-exercise').textContent = AppModel.SET_NAMES[planKey] || AppModel.EXERCISE_NAMES[planKey];
 
     $$('.action-card').forEach(btn => {
       const match = btn.dataset.plan === planKey;
       btn.classList.toggle('active', match);
-      btn.setAttribute('aria-checked', match);
+      btn.setAttribute('aria-pressed', match);
     });
 
-    $$('.btn-routine').forEach(btn => {
-      const match = btn.dataset.plan === planKey;
-      btn.classList.toggle('active', match);
-    });
 
-    timer.setPlan(planKey, store.state.settings);
+    if (AppModel.SET_NAMES[planKey]) {
+      fillSetPractice(planKey);
+    } else {
+      timer.setPlan(planKey, store.state.settings);
+    }
     sound.playActionSelect();
     renderPlayerControls();
   }
 
-  $('card-plank').addEventListener('click', () => switchActionPlan('plank'));
-  $('card-deadbug').addEventListener('click', () => switchActionPlan('deadbug'));
-  $('btn-routine-120').addEventListener('click', () => switchActionPlan('routine-120'));
-  $('btn-routine-30').addEventListener('click', () => switchActionPlan('routine-30'));
+  $$('.action-card').forEach(button => {
+    button.addEventListener('click', () => {
+      if (timer.mode === 'running' || timer.mode === 'paused') return;
+      switchActionPlan(button.dataset.plan);
+      $('exercise-picker').open = false;
+      (AppModel.SET_NAMES[activePlan] ? $('set-reps') : $('main-start')).focus({preventScroll:true});
+    });
+  });
+
+  $('set-form').addEventListener('submit', event => {
+    event.preventDefault();
+    const reps = $('set-reps').valueAsNumber;
+    const weight = activePlan === 'squat' ? null : $('set-weight').valueAsNumber;
+    const set = store.recordSet(activePlan, reps, weight);
+    if (!set) return;
+    sessionSets++;
+    renderStorageWarning();
+    renderPlayerControls();
+    renderLogsTab();
+    renderRewardPanel();
+    renderWishesTab();
+    sound.playVictory();
+    const feedback = $('practice-feedback');
+    feedback.hidden = false;
+    feedback.textContent = `${AppModel.SET_NAMES[activePlan]} +1 組 · ${reps} 下`;
+    clearTimeout(setFeedbackTimeout);
+    setFeedbackTimeout = setTimeout(() => { feedback.hidden = true; }, 4500);
+  });
+
 
   // Primary Start / Pause / Resume Button
   $('main-start').addEventListener('click', () => {
@@ -414,11 +559,14 @@
   // Redeem Button & Modal Confirmation
   $('btn-redeem').addEventListener('click', () => {
     const wishId = $('btn-redeem').dataset.wishId;
-    if (!wishId) return;
+    const wish = store.state.wishes.find(item => item.id === wishId);
+    if (!wish) return;
 
     showConfirmDialog(
       '確認兌換心願',
-      '兌換後，其他願望會從下一輪重新累積。確定標記已兌換？',
+      AppModel.isSetKind(wish.kind)
+        ? '兌換後，組數願望會從下一輪重新累積。核心時間進度會保留。確定標記已兌換？'
+        : '兌換後，核心時間願望會從下一輪重新累積。組數進度會保留。確定標記已兌換？',
       () => {
         const result = store.redeemWish(wishId);
         if (result.success) {
@@ -464,6 +612,7 @@
 
   // Drawer Tabs Switching
   function switchDrawerTab(tabId) {
+    document.querySelector('.drawer-body').scrollTop = 0;
     $$('.tab-btn').forEach(btn => {
       const active = btn.getAttribute('aria-controls') === tabId;
       btn.classList.toggle('active', active);
@@ -538,7 +687,7 @@
 
     // If timer is on ready, refresh duration
     if (timer.mode === 'ready') {
-      timer.setPlan(activePlan, store.state.settings);
+      if (!AppModel.SET_NAMES[activePlan]) timer.setPlan(activePlan, store.state.settings);
       renderPlayerControls();
     }
 
@@ -547,22 +696,33 @@
     setTimeout(() => { statusEl.textContent = ''; }, 3000);
   });
 
+  function syncWishTargetFields() {
+    const isSet = AppModel.isSetKind($('wish-kind').value);
+    $('wish-time-fields').hidden = isSet;
+    $('wish-target-min').disabled = isSet;
+    $('wish-target-sec').disabled = isSet;
+    $('wish-set-field').hidden = !isSet;
+    $('wish-target-sets').disabled = !isSet;
+  }
+
+  $('wish-kind').addEventListener('change', syncWishTargetFields);
+
   // Wish Form (Add / Edit)
   $('form-wish').addEventListener('submit', e => {
     e.preventDefault();
     const name = $('wish-name').value.trim();
     const targetMin = Number($('wish-target-min').value) || 0;
     const targetSec = Number($('wish-target-sec').value) || 0;
-    const target = targetMin * 60 + targetSec;
     const kind = $('wish-kind').value;
+    const target = AppModel.isSetKind(kind) ? $('wish-target-sets').valueAsNumber : targetMin * 60 + targetSec;
     const budget = $('wish-budget').value.trim();
     const url = $('wish-url').value.trim();
     const note = $('wish-note').value.trim();
     const statusEl = $('wish-form-status');
 
-    if (!name || target < 1) {
+    if (!name || !Number.isInteger(target) || target < 1) {
       statusEl.style.color = 'var(--red-400)';
-      statusEl.textContent = '請填寫商品名稱，且目標至少 1 秒。';
+      statusEl.textContent = '請填商品名稱，並設定至少 1 秒或 1 組的目標。';
       return;
     }
 
@@ -586,7 +746,9 @@
     $('form-wish').reset();
     $('wish-target-min').value = 3;
     $('wish-target-sec').value = 0;
+    $('wish-target-sets').value = 20;
     $('wish-kind').value = 'both';
+    syncWishTargetFields();
 
     renderStorageWarning();
     renderRewardPanel();
@@ -599,7 +761,9 @@
     $('form-wish').reset();
     $('wish-target-min').value = 3;
     $('wish-target-sec').value = 0;
+    $('wish-target-sets').value = 20;
     $('wish-kind').value = 'both';
+    syncWishTargetFields();
     $('form-wish-title').textContent = '新增購物願望';
     $('btn-cancel-wish-edit').hidden = true;
     $('wish-form-status').textContent = '';
@@ -625,9 +789,12 @@
         editingWishId = wish.id;
         $('form-wish-title').textContent = '編輯願望';
         $('wish-name').value = wish.name;
-        $('wish-target-min').value = Math.floor(wish.target / 60);
-        $('wish-target-sec').value = wish.target % 60;
+        const isSet = AppModel.isSetKind(wish.kind);
+        $('wish-target-min').value = isSet ? 3 : Math.floor(wish.target / 60);
+        $('wish-target-sec').value = isSet ? 0 : wish.target % 60;
+        $('wish-target-sets').value = isSet ? wish.target : 20;
         $('wish-kind').value = wish.kind;
+        syncWishTargetFields();
         $('wish-budget').value = wish.budget || '';
         $('wish-url').value = wish.url || '';
         $('wish-note').value = wish.note || '';
@@ -691,16 +858,17 @@
       }
 
       // Show summary and confirm dialog
-      const { wishCount, historyCount, daysCount, plankTotal, deadbugTotal, combinedTotal } = check.summary;
+      const { wishCount, historyCount, daysCount, plankTotal, deadbugTotal, setCount } = check.summary;
       const message = `檔案驗證通過！\n` +
         `• 願望項目：${wishCount} 個\n` +
         `• 兌換歷史：${historyCount} 筆\n` +
-        `• 完成打卡天數：${daysCount} 天\n` +
+        `• 完成打卡天數：${daysCount} 天 · 記組訓練：${setCount} 組\n` +
         `• 棒式累計：${AppModel.formatSeconds(plankTotal)} / 死蟲式累計：${AppModel.formatSeconds(deadbugTotal)}\n\n` +
         `匯入將會覆蓋本機目前的全部紀錄與願望設定。是否確認匯入？`;
 
       showConfirmDialog('確認匯入備份資料', message, () => {
         store.applyImportData(check.normalized);
+        switchActionPlan(store.state.lastAction);
         renderStorageWarning();
         renderHabitCue();
         renderRewardPanel();
@@ -752,6 +920,8 @@
   });
 
   // Initial UI Render
+  switchActionPlan(store.state.lastAction);
+  syncWishTargetFields();
   renderStorageWarning();
   renderHabitCue();
   renderRewardPanel();

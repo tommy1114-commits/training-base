@@ -11,7 +11,21 @@
     deadbug: '死蟲式'
   };
 
+  const SET_NAMES = {curl: '啞鈴二頭彎舉', raise: '啞鈴側平舉', squat: '徒手深蹲'};
+  const SET_KINDS = {
+    'sets-all': ['curl', 'raise', 'squat'],
+    'sets-upper': ['curl', 'raise'],
+    'sets-curl-squat': ['curl', 'squat'],
+    'sets-raise-squat': ['raise', 'squat'],
+    curl: ['curl'], raise: ['raise'], squat: ['squat']
+  };
+  const isSetKind = kind => Object.hasOwn(SET_KINDS, kind);
   const ELIGIBLE_NAMES = {
+    'sets-all': '上肢＋下肢',
+    'sets-upper': '彎舉＋側平舉',
+    'sets-curl-squat': '彎舉＋深蹲',
+    'sets-raise-squat': '側平舉＋深蹲',
+    ...SET_NAMES,
     both: '棒式＋死蟲式',
     plank: '只算棒式',
     deadbug: '只算死蟲式'
@@ -73,6 +87,10 @@
         plank: 20,
         deadbug: 30
       },
+      sets: [],
+      setDefaults: {},
+      setBaseline: 0,
+      lastAction: 'plank',
       wishes: [],
       activeId: null,
       history: []
@@ -103,18 +121,33 @@
         id: String(w.id || 'wish-' + Math.random().toString(36).substring(2, 9)),
         name: String(w.name || '未命名願望'),
         target: Math.max(1, Number(w.target) || 180),
-        kind: ['both', 'plank', 'deadbug'].includes(w.kind) ? w.kind : 'both',
+        kind: Object.hasOwn(ELIGIBLE_NAMES, w.kind) ? w.kind : 'both',
         budget: String(w.budget || ''),
         url: String(w.url || ''),
         note: String(w.note || ''),
         archived: Boolean(w.archived)
       })) : [];
+      for (const exercise of Object.keys(SET_NAMES)) {
+        const defaults = parsed.setDefaults?.[exercise];
+        if (defaults && validSetDefaults(exercise, defaults)) state.setDefaults[exercise] = defaults;
+      }
+      const records = Array.isArray(parsed.sets) ? parsed.sets : [];
+      const baseline = Math.max(0, Math.min(records.length, Math.floor(Number(parsed.setBaseline) || 0)));
+      records.forEach((entry, index) => {
+        if (!entry || !validSet(entry.exercise, entry.reps, entry.weight) ||
+            typeof entry.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(entry.day)) return;
+        state.sets.push({ exercise: entry.exercise, reps: entry.reps, weight: entry.weight, day: entry.day });
+        if (index < baseline) state.setBaseline++;
+      });
+      if (Object.hasOwn(EXERCISE_NAMES, parsed.lastAction) || Object.hasOwn(SET_NAMES, parsed.lastAction)) {
+        state.lastAction = parsed.lastAction;
+      }
       state.activeId = parsed.activeId || (state.wishes.find(w => !w.archived)?.id ?? null);
       state.history = Array.isArray(parsed.history) ? parsed.history.map(h => ({
         id: String(h.id || ''),
         name: String(h.name || '未命名商品'),
         target: Math.max(1, Number(h.target) || 180),
-        kind: ['both', 'plank', 'deadbug'].includes(h.kind) ? h.kind : 'both',
+        kind: Object.hasOwn(ELIGIBLE_NAMES, h.kind) ? h.kind : 'both',
         budget: String(h.budget || ''),
         url: String(h.url || ''),
         note: String(h.note || ''),
@@ -155,6 +188,18 @@
       }
     }
     return state;
+  }
+
+  function validSet(exercise, reps, weight) {
+    return Object.hasOwn(SET_NAMES, exercise) && Number.isSafeInteger(reps) && reps >= 1 && reps <= 999 &&
+      (exercise === 'squat' ? weight === null : Number.isFinite(weight) && weight > 0 && weight <= 999);
+  }
+
+  function validSetDefaults(exercise, {reps, weight, groups}) {
+    return Object.hasOwn(SET_NAMES, exercise) &&
+      Number.isSafeInteger(groups) && groups >= 1 && groups <= 999 &&
+      (reps === null || Number.isSafeInteger(reps) && reps >= 1 && reps <= 999) &&
+      (weight === null || exercise !== 'squat' && Number.isFinite(weight) && weight > 0 && weight <= 999);
   }
 
   class ModelStore {
@@ -245,15 +290,44 @@
       return 0;
     }
 
+    getEarnedProgress(wish) {
+      if (!wish || !isSetKind(wish.kind)) return this.getEarnedTime(wish);
+      const included = SET_KINDS[wish.kind];
+      return this.state.sets.slice(this.state.setBaseline).filter(set => included.includes(set.exercise)).length;
+    }
+
+    rememberAction(exercise) {
+      if ((!Object.hasOwn(EXERCISE_NAMES, exercise) && !Object.hasOwn(SET_NAMES, exercise)) ||
+          this.state.lastAction === exercise) return;
+      this.state.lastAction = exercise;
+      this.save('最近使用的動作');
+    }
+
+    updateSetDefaults(exercise, defaults) {
+      if (!validSetDefaults(exercise, defaults)) return false;
+      const {reps, weight, groups} = defaults;
+      this.state.setDefaults[exercise] = {reps, weight, groups};
+      this.save('記組訓練設定');
+      return true;
+    }
+
+    recordSet(exercise, reps, weight = null) {
+      if (!validSet(exercise, reps, weight)) return null;
+      const set = {exercise, reps, weight, day: localDateKey()};
+      this.state.sets.push(set);
+      this.save('訓練組數');
+      return set;
+    }
+
     getRemainingTime(wish) {
       if (!wish) return 0;
-      const earned = this.getEarnedTime(wish);
+      const earned = this.getEarnedProgress(wish);
       return Math.max(0, wish.target - earned);
     }
 
     isUnlocked(wish) {
       if (!wish) return false;
-      return this.getEarnedTime(wish) >= wish.target;
+      return this.getEarnedProgress(wish) >= wish.target;
     }
 
     // Recording practice sessions
@@ -298,7 +372,7 @@
       const { cue, custom } = this.state;
       const trigger = cue === 'custom' ? (custom || '').trim() : cue;
       if (!trigger) return '填入你每天會做的一件事，建立習慣開關。';
-      return `等我${trigger}，就做一小段核心練習。`;
+      return `等我${trigger}，就做一小段訓練。`;
     }
 
     // Wishes management
@@ -309,7 +383,7 @@
         id,
         name: String(name || '').trim(),
         target: cleanTarget,
-        kind: ['both', 'plank', 'deadbug'].includes(kind) ? kind : 'both',
+        kind: Object.hasOwn(ELIGIBLE_NAMES, kind) ? kind : 'both',
         budget: String(budget || '').trim(),
         url: String(url || '').trim(),
         note: String(note || '').trim(),
@@ -328,7 +402,7 @@
       if (!wish) return null;
       if (typeof updates.name === 'string') wish.name = updates.name.trim();
       if (updates.target !== undefined) wish.target = Math.max(1, Math.floor(Number(updates.target) || 180));
-      if (['both', 'plank', 'deadbug'].includes(updates.kind)) wish.kind = updates.kind;
+      if (Object.hasOwn(ELIGIBLE_NAMES, updates.kind)) wish.kind = updates.kind;
       if (typeof updates.budget === 'string') wish.budget = updates.budget.trim();
       if (typeof updates.url === 'string') wish.url = updates.url.trim();
       if (typeof updates.note === 'string') wish.note = updates.note.trim();
@@ -381,7 +455,7 @@
     // Redemptions
     redeemWish(id) {
       const wish = this.state.wishes.find(w => w.id === id);
-      if (!wish) return { success: false, reason: '找不到此願望' };
+      if (!wish || wish.archived) return { success: false, reason: '找不到可兌換的願望' };
       if (!this.isUnlocked(wish)) return { success: false, reason: '目標尚未達成' };
 
       // Create snapshot with current fields
@@ -399,11 +473,11 @@
       this.state.history.push(snapshot);
       wish.archived = true;
 
-      // Reset baseline for the next round to current totals
-      this.state.baseline = {
-        plank: this.state.totals.plank,
-        deadbug: this.state.totals.deadbug
-      };
+      if (isSetKind(wish.kind)) {
+        this.state.setBaseline = this.state.sets.length;
+      } else {
+        this.state.baseline = {...this.state.totals};
+      }
 
       // Set next active wish if available
       const nextActive = this.state.wishes.find(w => !w.archived);
@@ -416,7 +490,10 @@
     // Practice stats
     getStats() {
       const { totals, days } = this.state;
-      const completedDaysCount = Object.keys(days).filter(k => (days[k] || 0) > 0).length;
+      const setDays = new Set(this.state.sets.map(set => set.day));
+      const completedDays = new Set(setDays);
+      Object.keys(days).filter(key => days[key] > 0).forEach(key => completedDays.add(localDateKey(parseDateKey(key))));
+      const completedDaysCount = completedDays.size;
       const plankTotal = totals.plank || 0;
       const deadbugTotal = totals.deadbug || 0;
       const combinedTotal = plankTotal + deadbugTotal;
@@ -431,7 +508,7 @@
         // Also support potential legacy unpadded keys
         const legacyKey = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
         const seconds = (days[key] || days[legacyKey] || 0);
-        const done = seconds > 0;
+        const done = seconds > 0 || setDays.has(key);
         if (done) weekDoneCount++;
         last7Days.push({
           date: d,
@@ -487,7 +564,7 @@
         const normalized = normalizeMigratedData(dataToVerify);
         const wishCount = normalized.wishes.length;
         const historyCount = normalized.history.length;
-        const daysCount = Object.keys(normalized.days).length;
+        const daysCount = new Set([...Object.keys(normalized.days).map(key => localDateKey(parseDateKey(key))), ...normalized.sets.map(set => set.day)]).size;
         const plankTotal = normalized.totals.plank;
         const deadbugTotal = normalized.totals.deadbug;
 
@@ -500,6 +577,7 @@
             daysCount,
             plankTotal,
             deadbugTotal,
+            setCount: normalized.sets.length,
             combinedTotal: plankTotal + deadbugTotal
           }
         };
@@ -520,6 +598,8 @@
     STORAGE_KEY,
     EXERCISE_NAMES,
     ELIGIBLE_NAMES,
+    SET_NAMES,
+    isSetKind,
     CUE_PRESETS,
     formatSeconds,
     formatClock,

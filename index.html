@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <a href="#main-start" class="skip-link">跳至主要練習控制區</a>
+  <a href="#choose-exercise" class="skip-link">跳至主要練習控制區</a>
 
   <div class="device-shell">
     <!-- Storage Warning Banner -->
@@ -40,7 +40,11 @@
       </div>
     </header>
 
+        <img class="scene-art scene-art-strength" data-exercise="curl" data-src="./assets/base-curl.png" alt="" decoding="async" loading="lazy">
+        <img class="scene-art scene-art-strength" data-exercise="raise" data-src="./assets/base-raise.png" alt="" decoding="async" loading="lazy">
+        <img class="scene-art scene-art-strength" data-exercise="squat" data-src="./assets/base-squat.png" alt="" decoding="async" loading="lazy">
         <div class="scene-clock">
+          <span id="scene-hud-label" hidden>本次完成</span>
           <span id="scene-clock-value" role="timer">00:20</span>
           <div class="scene-energy" aria-hidden="true"><span id="scene-energy-fill"></span></div>
         </div>
@@ -54,8 +58,12 @@
     <!-- Main Content Area -->
     <main class="main-content">
       <!-- Action Selector Cards -->
-      <section class="action-selector" role="radiogroup" aria-label="選擇核心動作">
-        <button id="card-plank" class="action-card active" type="button" role="radio" aria-checked="true" data-plan="plank">
+      <details class="exercise-picker" id="exercise-picker">
+        <summary id="choose-exercise">切換動作 <strong id="selected-exercise">棒式</strong></summary>
+        <div class="exercise-groups">
+          <h2>核心艙</h2>
+          <section class="action-selector" aria-label="核心艙">
+        <button id="card-plank" class="action-card active" type="button" aria-pressed="true" data-plan="plank">
           <!-- Pixel Plank Icon -->
           <svg class="action-icon" viewBox="0 0 32 20" fill="none" aria-hidden="true">
             <rect x="2" y="10" width="18" height="3" fill="#17172F"/>
@@ -68,7 +76,7 @@
           <span class="action-title">棒式</span>
         </button>
 
-        <button id="card-deadbug" class="action-card" type="button" role="radio" aria-checked="false" data-plan="deadbug">
+        <button id="card-deadbug" class="action-card" type="button" aria-pressed="false" data-plan="deadbug">
           <!-- Pixel Deadbug Icon -->
           <svg class="action-icon" viewBox="0 0 32 20" fill="none" aria-hidden="true">
             <rect x="4" y="14" width="20" height="3" fill="#17172F"/>
@@ -81,6 +89,28 @@
           <span class="action-title">死蟲式</span>
         </button>
       </section>
+
+          <h2>上肢艙</h2>
+          <div class="action-selector">
+            <button class="action-card" type="button" aria-pressed="false" data-plan="curl">啞鈴二頭彎舉</button>
+            <button class="action-card" type="button" aria-pressed="false" data-plan="raise">啞鈴側平舉</button>
+          </div>
+          <h2>下肢艙</h2>
+          <button class="action-card squat-card" type="button" aria-pressed="false" data-plan="squat">徒手深蹲</button>
+        </div>
+      </details>
+
+      <form id="set-form" class="set-form" hidden>
+        <div class="set-inputs">
+          <label id="set-weight-field">單手重量（kg）
+            <input id="set-weight" class="form-control" type="number" inputmode="decimal" min="0.01" max="999" step="0.01" required>
+          </label>
+          <label>本組次數
+            <input id="set-reps" class="form-control" type="number" inputmode="numeric" min="1" max="999" step="1" required>
+          </label>
+        </div>
+        <button class="btn-primary" type="submit">完成一組</button>
+      </form>
 
       <!-- Primary Action Buttons Area -->
       <section class="primary-controls" aria-label="練習計時控制">
@@ -116,8 +146,9 @@
               <span class="pixel-bag"></span>
             </div>
             <div class="reward-info">
-              <div id="reward-wish-name" class="reward-wish-name">心願獎賞商品</div>
+              <h2 id="reward-training-title" tabindex="-1" class="reward-training-title">尚未設定購物願望</h2>
               <div id="reward-clock" class="reward-progress-text">0:00 / 3:00</div>
+              <p id="reward-wish-name" class="reward-subtitle" hidden></p>
             </div>
           </div>
 
@@ -137,7 +168,6 @@
 
           <div class="reward-footer-row">
             <div>
-              <span id="reward-eligible-tag" class="reward-tag">棒式＋死蟲式</span>
               <span id="reward-detail-text">已累積 0 秒 · 還差 3 分鐘</span>
             </div>
             <div class="reward-actions">
@@ -146,17 +176,10 @@
             </div>
           </div>
         </div>
+      <div id="home-wishes" class="home-wishes" aria-label="其他願望進度" hidden></div>
       </section>
 
       <!-- Secondary Routines Area -->
-      <section class="secondary-routines" aria-label="快速入門練習">
-        <button id="btn-routine-120" class="btn-routine" type="button" data-plan="routine-120">
-          2 分鐘入門
-        </button>
-        <button id="btn-routine-30" class="btn-routine" type="button" data-plan="routine-30">
-          30 秒保底
-        </button>
-      </section>
     <!-- Habit Cue Banner -->
     <section class="cue-strip" aria-label="日常習慣提示">
       <span class="cue-icon" aria-hidden="true"></span>
@@ -175,7 +198,7 @@
 
         <nav class="drawer-tabs" role="tablist" aria-label="功能分頁">
           <button id="tab-cue-btn" class="tab-btn active" role="tab" aria-selected="true" aria-controls="tab-cue" type="button">日常提示</button>
-          <button id="tab-timer-btn" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-timer" type="button">編輯計時</button>
+          <button id="tab-timer-btn" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-timer" type="button">訓練設定</button>
           <button id="tab-wishes-btn" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-wishes" type="button">願望清單</button>
           <button id="tab-logs-btn" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-logs" type="button">練習紀錄</button>
           <button id="tab-history-btn" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-history" type="button">兌換歷史</button>
@@ -235,6 +258,26 @@
               <button class="btn-form-submit" type="submit" style="margin-top: 14px;">儲存計時設定</button>
               <div id="timer-save-status" style="font-size: 13px; color: var(--mint-400); text-align: center; margin-top: 6px;"></div>
             </form>
+            <form id="form-set-defaults" class="form-group">
+              <h3>上肢與下肢預設</h3>
+              <label for="set-default-exercise">訓練項目</label>
+              <select id="set-default-exercise" class="form-select">
+                <option value="curl">啞鈴二頭彎舉</option>
+                <option value="raise">啞鈴側平舉</option>
+                <option value="squat">徒手深蹲</option>
+              </select>
+              <label id="set-default-weight-field">單手重量（kg）
+                <input id="set-default-weight" class="form-control" type="number" inputmode="decimal" min="0.01" max="999" step="0.01" placeholder="留空沿用上次">
+              </label>
+              <label>每組次數
+                <input id="set-default-reps" class="form-control" type="number" inputmode="numeric" min="1" max="999" placeholder="留空沿用上次">
+              </label>
+              <label>每次目標組數
+                <input id="set-default-groups" class="form-control" type="number" inputmode="numeric" min="1" max="999" required value="3">
+              </label>
+              <button class="btn-form-submit" type="submit">儲存記組設定</button>
+              <p id="set-default-status" role="status"></p>
+            </form>
           </section>
 
           <!-- Tab 3: 願望清單 -->
@@ -248,24 +291,28 @@
                 <input id="wish-name" class="form-control" type="text" placeholder="例如：降噪藍牙耳機、筋膜槍" required>
               </div>
 
-              <div class="form-group" style="margin-top: 8px;">
-                <label class="form-label">目標時間（預設 3 分鐘） *</label>
-                <div class="time-input-row">
-                  <input id="wish-target-min" class="form-control" type="number" min="0" max="999" value="3">
-                  <span>分</span>
-                  <input id="wish-target-sec" class="form-control" type="number" min="0" max="59" value="0">
-                  <span>秒</span>
-                </div>
-              </div>
-
-              <div class="form-group" style="margin-top: 8px;">
-                <label for="wish-kind" class="form-label">計入動作</label>
-                <select id="wish-kind" class="form-select">
+              <label for="wish-kind" class="form-label">獎賞門檻與計入動作</label>
+              <select id="wish-kind" class="form-select">
+                <optgroup label="核心累積時間">
                   <option value="both">棒式＋死蟲式</option>
                   <option value="plank">只算棒式</option>
                   <option value="deadbug">只算死蟲式</option>
-                </select>
+                </optgroup>
+                <optgroup label="累積訓練組數">
+                  <option value="sets-all">上肢＋下肢</option>
+                  <option value="sets-upper">彎舉＋側平舉</option>
+                  <option value="sets-curl-squat">彎舉＋深蹲</option>
+                  <option value="sets-raise-squat">側平舉＋深蹲</option>
+                  <option value="curl">啞鈴二頭彎舉</option>
+                  <option value="raise">啞鈴側平舉</option>
+                  <option value="squat">徒手深蹲</option>
+                </optgroup>
+              </select>
+              <div id="wish-time-fields" class="time-input-row">
+                <label>目標分鐘<input id="wish-target-min" class="form-control" type="number" min="0" max="999" value="3" required></label>
+                <label>目標秒數<input id="wish-target-sec" class="form-control" type="number" min="0" max="59" value="0" required></label>
               </div>
+              <label id="wish-set-field" hidden>目標組數<input id="wish-target-sets" class="form-control" type="number" min="1" max="9999" value="20" required disabled></label>
 
               <div class="form-group" style="margin-top: 8px;">
                 <label for="wish-budget" class="form-label">預算（選填）</label>
@@ -329,6 +376,9 @@
                 <!-- Rendered via JS -->
               </div>
             </div>
+            <h3 class="set-log-title">記組訓練</h3>
+            <p id="set-log-totals"></p>
+            <div id="set-log"></div>
           </section>
 
           <!-- Tab 5: 兌換歷史 -->

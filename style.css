@@ -501,7 +501,7 @@ body {
   flex-grow: 1;
 }
 
-.reward-wish-name {
+.reward-training-title {
   font-size: 16px;
   font-weight: 900;
   color: #ffffff;
@@ -1188,7 +1188,7 @@ body {
   min-height: 40px;
 }
 .reward-header-left { color: #fff1bf; gap: 9px; font-size: 17px; }
-.reward-wish-name { word-break: break-word; }
+.reward-training-title { word-break: break-word; }
 .reward-icon-box { flex-shrink: 0; color: #ffe5a0; }
 .pixel-gift, .pixel-bag { position: relative; display: inline-block; background: #ffe3a0; box-shadow: inset 0 -4px #c6954c, 2px 2px #18132c; }
 .pixel-gift { width: 19px; height: 15px; border-top: 3px solid #fff4cc; }
@@ -1207,3 +1207,94 @@ body {
   .device-shell { margin: 20px auto; min-height: auto; border-radius: 13px; overflow: hidden; }
 }
 
+
+/* Exercise selection and set logging */
+[hidden] { display: none !important; }
+.exercise-picker {
+  background: #2a204d;
+  border: 2px solid #9e89d1;
+  border-radius: 5px 12px 5px 12px;
+  box-shadow: 0 3px #221936;
+}
+.exercise-picker summary {
+  display: flex;
+  min-height: 49px;
+  padding: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--yellow-400);
+  font-weight: 800;
+}
+.exercise-picker summary::after {
+  content: "+";
+  color: var(--mint-400);
+  font: 900 1.3rem/1 monospace;
+}
+.exercise-picker[open] summary::after { content: "−"; }
+#selected-exercise { margin-left: auto; color: var(--mint-400); text-align: right; }
+.exercise-groups { display: grid; gap: 10px; padding: 0 12px 13px; }
+.exercise-groups h2 { color: var(--yellow-400); font-size: .95rem; margin-top: 5px; }
+.exercise-groups .action-card { font-size: clamp(.9rem, 4vw, 1.1rem); min-height: 52px; }
+.squat-card { width: 100%; }
+.set-form { display: grid; gap: 10px; }
+.set-inputs { display: flex; gap: 10px; }
+.set-inputs label {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 7px;
+  background: #302451;
+  border: 2px solid #a68fda;
+  border-radius: 4px 9px 4px 9px;
+  color: var(--yellow-400);
+  font-weight: 700;
+}
+.set-inputs input { text-align: center; font-size: 1.1rem; }
+#scene-hud-label { display: block; text-align: center; font-size: .8rem; color: var(--purple-200); }
+.scene-art-strength { opacity: 0; }
+[data-move="curl"] [data-exercise="curl"],
+[data-move="raise"] [data-exercise="raise"],
+[data-move="squat"] [data-exercise="squat"] { opacity: 1; }
+[data-move="curl"] .scene-energy,
+[data-move="raise"] .scene-energy,
+[data-move="squat"] .scene-energy { display: none; }
+.set-log-title { margin-top: 14px; color: var(--yellow-400); }
+#set-log-totals, #set-log p { padding: 7px 0; border-bottom: 1px solid var(--purple-600); }
+#wish-time-fields label, #wish-set-field { min-width: 0; display: grid; gap: 4px; }
+
+.home-wishes { display: grid; gap: 7px; padding: 0 12px 12px; }
+.home-wish {
+  min-height: 48px;
+  display: grid;
+  gap: 2px;
+  padding: 7px 11px;
+  text-align: left;
+  font: inherit;
+  color: var(--yellow-400);
+  background: var(--navy-800);
+  border: 1px solid var(--purple-400);
+  border-radius: 4px 9px 4px 9px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.home-wish span { color: var(--purple-200); font-size: .875rem; }
+.home-wish:hover { border-color: var(--mint-400); }
+
+.reward-training-title, .home-wish strong { color: #ffe4a0; font-size: 1.12rem; line-height: 1.35; overflow-wrap: anywhere; }
+.reward-subtitle, .home-wish .reward-subtitle { color: #dfc8ff; font-size: .94rem; overflow-wrap: anywhere; }
+#reward-clock, .home-wish .reward-accumulation { color: #a6ffcf; }
+
+.drawer-panel { max-height: 90vh; max-height: 90dvh; }
+.drawer-header, .drawer-tabs { flex: 0 0 auto; }
+.drawer-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
+.drawer-tabs .tab-btn { padding: 6px 4px; white-space: normal; }
+.drawer-body { flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; }
+#form-set-defaults { border-top: 1px solid var(--purple-400); padding-top: 14px; }
+#form-set-defaults h3, #set-default-status { color: var(--mint-400); }
+#form-set-defaults label { display: grid; gap: 4px; }
+[data-move="curl"] #scene-clock-value,
+[data-move="raise"] #scene-clock-value,
+[data-move="squat"] #scene-clock-value { font-size: clamp(16px, 4.2vw, 26px); }
