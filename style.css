@@ -1319,6 +1319,7 @@ html.drawer-open, html.drawer-open body {
 .drawer-body .form-control, .drawer-body .form-select {
   min-width: 0;
   max-width: 100%;
-  font-size: 16px;
+  font-size: 18px;
 }
 .drawer-body .time-input-row > label { min-width: 0; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
