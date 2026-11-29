@@ -1,4 +1,4 @@
-import {mergeSnapshots} from './cloudmerge.js?v=sheets-sync';
+import {mergeSnapshots} from './cloudmerge.js?v=sheets-sync-2';
 
 const app = window.trainingCloud;
 const byId = id => document.getElementById('cloud-' + id);
@@ -13,7 +13,8 @@ let metadata, remote, resolution = false, busy = false, confirmedResult, schedul
 function readMetadata(uid) {
   try {
     const value = JSON.parse(localStorage.getItem(metaKey));
-    return value?.uid === uid ? value : null;
+    return value?.uid === uid && Number.isSafeInteger(value.version) && value.state?.version === 2
+      ? {...value, state: window.AppModel.normalizeMigratedData(value.state)} : null;
   } catch {
     return null;
   }
@@ -183,18 +184,24 @@ async function choose(direction) {
 }
 
 async function request(connection, fields) {
-  const response = await fetch(connection.url, {
-    method: 'POST',
-    headers: {'Content-Type': 'text/plain;charset=utf-8'},
-    body: JSON.stringify({...fields, passcode: connection.passcode}),
-    credentials: 'omit',
-    redirect: 'follow',
-    signal: AbortSignal.timeout(20000)
-  });
-  if (!response.ok) throw new Error('network');
-  const result = await response.json();
-  if (!result.ok && result.error !== 'conflict') throw new Error(result.error || 'invalid');
-  return result;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20000);
+  try {
+    const response = await fetch(connection.url, {
+      method: 'POST',
+      headers: {'Content-Type': 'text/plain;charset=utf-8'},
+      body: JSON.stringify({...fields, passcode: connection.passcode}),
+      credentials: 'omit',
+      redirect: 'follow',
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error('network');
+    const result = await response.json();
+    if (!result.ok && result.error !== 'conflict') throw new Error(result.error || 'invalid');
+    return result;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 async function runSnapshotTransaction(connection, handler) {
@@ -267,9 +274,13 @@ byId('sync-now').onclick = sync;
 byId('upload').onclick = () => choose('upload');
 byId('download').onclick = () => choose('download');
 window.addEventListener('online', schedule);
+window.addEventListener('pageshow', schedule);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(); });
-app.onChange(schedule);
-setInterval(() => { if (!document.hidden && activeRef) schedule(); }, 60000);
+app.onChange(() => {
+  if (activeRef && !resolution) status('已儲存在本機，等待雲端同步…');
+  schedule();
+});
+setInterval(() => { if (!document.hidden && activeRef) schedule(); }, 15000);
 
 try {
   const saved = JSON.parse(localStorage.getItem(connectionKey));

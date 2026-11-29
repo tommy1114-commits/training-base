@@ -97,7 +97,8 @@
       settings: {
         plank: 20,
         deadbug: 30,
-        stretch: 20
+        stretch: 20,
+        rest: 60
       },
       timedSessions: [],
       sets: [],
@@ -131,7 +132,8 @@
       state.settings = {
         plank: Math.max(1, Number(parsed.settings?.plank) || 20),
         deadbug: Math.max(1, Number(parsed.settings?.deadbug) || 30),
-        stretch: Math.max(1, Number(parsed.settings?.stretch) || 20)
+        stretch: Math.max(1, Number(parsed.settings?.stretch) || 20),
+        rest: Number.isSafeInteger(parsed.settings?.rest) && parsed.settings.rest >= 1 && parsed.settings.rest <= 3599 ? parsed.settings.rest : 60
       };
       state.wishes = Array.isArray(parsed.wishes) ? parsed.wishes.map(w => ({
         id: String(w.id || 'wish-' + Math.random().toString(36).substring(2, 9)),
@@ -428,8 +430,14 @@
       const plank = Math.max(1, Math.floor(Number(plankSeconds) || 20));
       const deadbug = Math.max(1, Math.floor(Number(deadbugSeconds) || 30));
       const stretch = Math.max(1, Math.floor(Number(stretchSeconds) || 20));
-      this.state.settings = { plank, deadbug, stretch };
+      Object.assign(this.state.settings, {plank, deadbug, stretch});
       this.save('計時設定');
+    }
+
+    updateRestSeconds(seconds) {
+      if (!Number.isSafeInteger(seconds) || seconds < 1 || seconds > 3599 || seconds === this.state.settings.rest) return;
+      this.state.settings.rest = seconds;
+      this.save('休息秒數');
     }
 
     // Habit cue

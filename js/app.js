@@ -1095,7 +1095,7 @@
   window.trainingCloud = {
     snapshot: () => store.state,
     ready: () => timer.mode !== 'running' && timer.mode !== 'paused' &&
-      !document.activeElement?.matches('.drawer-body input, .drawer-body select, .set-form input'),
+      !document.activeElement?.matches('.drawer-body input, .drawer-body select, .set-form input, #rest-duration'),
     onChange: callback => { store.onSaved = callback; },
     apply(state) {
       store.applyImportData(state);
@@ -1108,6 +1108,7 @@
       renderHistoryTab();
       renderTimerTab();
       renderCueTab();
+      applyRestPreset();
       return store.storageAvailable;
     }
   };
@@ -1122,20 +1123,34 @@
       restInput.disabled = mode === 'running' || mode === 'paused';
       $('rest-status').textContent = {ready:'', running:'', paused:'已暫停', done:'休息結束'}[mode];
       $('rest-clock').parentElement.dataset.mode = mode;
-      if (mode === 'done') sound.playVictory();
+      if (mode === 'done') {
+        sound.playVictory();
+        restInput.value = store.state.settings.rest;
+      }
     }
   });
-  restTimer.setPlan('rest', {rest: restInput.valueAsNumber});
+  function applyRestPreset() {
+    if (restTimer.mode === 'running' || restTimer.mode === 'paused') return;
+    restInput.value = store.state.settings.rest;
+    restTimer.setPlan('rest', {rest: restInput.valueAsNumber});
+  }
+  applyRestPreset();
   restInput.addEventListener('input', () => {
-    if (restInput.validity.valid) restTimer.setPlan('rest', {rest: restInput.valueAsNumber});
+    if (!restInput.validity.valid) return;
+    restTimer.setPlan('rest', {rest: restInput.valueAsNumber});
+    store.updateRestSeconds(restInput.valueAsNumber);
+    renderStorageWarning();
   });
   $('rest-form').addEventListener('submit', event => {
     event.preventDefault();
     if (restTimer.mode === 'running') restTimer.pause();
     else if (restTimer.mode === 'paused') restTimer.resume();
-    else restTimer.start();
+    else {
+      if (restTimer.totalDuration !== restInput.valueAsNumber) applyRestPreset();
+      restTimer.start();
+    }
   });
-  $('rest-reset').addEventListener('click', () => restTimer.reset());
+  $('rest-reset').addEventListener('click', () => { restTimer.reset(); applyRestPreset(); });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) restTimer.tick();
   });
