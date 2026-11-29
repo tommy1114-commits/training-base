@@ -38,9 +38,9 @@
   class TrainingBaseScene {
     constructor(element) {
       this.element = element;
-      this.clock = element.querySelector('#scene-clock-value');
+      this.clock = element.ownerDocument.getElementById('scene-clock-value');
       this.art = new Map(Array.from(element.querySelectorAll('[data-exercise]'), image => [image.dataset.exercise, image]));
-      this.energy = element.querySelector('#scene-energy-fill');
+      this.energy = element.ownerDocument.getElementById('scene-energy-fill');
       this.success = element.querySelector('#scene-success');
       this.canvas = element.querySelector('#plank-sprite');
       this.context = this.canvas.getContext('2d');

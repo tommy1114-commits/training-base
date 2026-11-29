@@ -80,6 +80,7 @@
     const clockEl = $('reward-clock');
     const trainingTitleEl = $('reward-training-title');
     wishNameEl.hidden = !wish;
+    clockEl.hidden = !wish;
     const detailEl = $('reward-detail-text');
     const linkEl = $('reward-product-link');
     const redeemBtn = $('btn-redeem');
@@ -102,7 +103,7 @@
     const isUnlocked = earned >= target;
 
     trainingTitleEl.textContent = wishTrainingTitle(wish);
-    wishNameEl.textContent = wish.name;
+    wishNameEl.textContent = `達標獎賞：${wish.name}`;
     clockEl.textContent = AppModel.isSetKind(wish.kind)
       ? `${earned} / ${target} 組`
       : `${AppModel.formatClock(earned)} / ${AppModel.formatClock(target)}`;
@@ -113,7 +114,7 @@
       redeemBtn.hidden = false;
       redeemBtn.dataset.wishId = wish.id;
     } else {
-      detailEl.textContent = `已累積 ${formatWishAmount(wish, earned)} · 還差 ${formatWishAmount(wish, remaining)}`;
+      detailEl.textContent = `已累積 ${formatWishAmount(wish, earned)} · 還差 ${formatWishAmount(wish, remaining)}解鎖`;
       detailEl.style.color = 'var(--purple-200)';
       redeemBtn.hidden = true;
       redeemBtn.removeAttribute('data-wish-id');
@@ -145,7 +146,7 @@
       title.textContent = wishTrainingTitle(wish);
       const name = document.createElement('span');
       name.className = 'reward-subtitle';
-      name.textContent = wish.name;
+      name.textContent = `達標獎賞：${wish.name}`;
       const progress = document.createElement('span');
       progress.className = 'reward-accumulation';
       progress.textContent = earned >= wish.target
@@ -197,7 +198,9 @@
     const isSet = Boolean(setName) && !timedSet;
     $('main-start').hidden = isSet;
     $('set-form').hidden = !isSet;
-    $('scene-hud-label').hidden = !isSet;
+    $('scene-hud-label').hidden = !isSet && !timedSet;
+    $('scene-hud-label').textContent = timedSet ? `本次 ${sessionSets} / ${store.state.setDefaults.glutebridge?.groups ?? 3} 組` : '本次完成';
+    $('scene-energy-fill').parentElement.hidden = isSet;
 
     if (isSet) {
       $('btn-finish-early').hidden = true;
@@ -250,12 +253,11 @@
     if (timedSet) {
       if (info.mode === 'ready') startLabel.textContent = '開始一組';
       if (info.mode === 'done') startLabel.textContent = '開始下一組';
-      hintEl.textContent = `本次完成 ${sessionSets} / ${store.state.setDefaults.glutebridge?.groups ?? 3} 組 · ${info.currentMoveCue}`;
     }
 
     // Disable Action Cards while running or paused
     const inProgress = info.mode === 'running' || info.mode === 'paused';
-    $$('.action-card').forEach(btn => {
+    $$('[data-plan], [data-category]').forEach(btn => {
       btn.disabled = inProgress;
     });
 
@@ -623,6 +625,15 @@
     timer.setPlan('glutebridge', {glutebridge: store.state.setDefaults.glutebridge?.seconds});
   }
 
+  function showExerciseCategory(category) {
+    $$('[data-category]').forEach(button => button.setAttribute('aria-pressed', button.dataset.category === category));
+    $$('[data-exercise-group]').forEach(group => { group.hidden = group.dataset.exerciseGroup !== category; });
+  }
+
+  $$('[data-category]').forEach(button => {
+    button.addEventListener('click', () => showExerciseCategory(button.dataset.category));
+  });
+
   // Action Cards Switching
   function switchActionPlan(planKey, playSound = false) {
     if (timer.mode === 'running' || timer.mode === 'paused') return;
@@ -640,6 +651,9 @@
     });
 
 
+    const selectedGroup = $$('.action-card').find(button => button.dataset.plan === planKey)?.closest('[data-exercise-group]');
+    if (selectedGroup) showExerciseCategory(selectedGroup.dataset.exerciseGroup);
+
     if (planKey === 'glutebridge') {
       configureBridgeTimer();
     } else if (AppModel.SET_NAMES[planKey]) {
@@ -655,8 +669,6 @@
     button.addEventListener('click', () => {
       if (timer.mode === 'running' || timer.mode === 'paused') return;
       switchActionPlan(button.dataset.plan, true);
-      $('exercise-picker').open = false;
-      ($('set-form').hidden ? $('main-start') : $('set-reps')).focus({preventScroll:true});
     });
   });
 
@@ -1106,9 +1118,10 @@
       $('rest-clock').textContent = AppModel.formatClock(info.totalRemaining);
     },
     onStateChange: mode => {
-      $('rest-start').textContent = {ready:'開始倒數', running:'暫停', paused:'繼續倒數', done:'再計一次'}[mode];
+      $('rest-start').textContent = {ready:'開始', running:'暫停', paused:'繼續', done:'再計一次'}[mode];
       restInput.disabled = mode === 'running' || mode === 'paused';
       $('rest-status').textContent = {ready:'', running:'', paused:'已暫停', done:'休息結束'}[mode];
+      $('rest-clock').parentElement.dataset.mode = mode;
       if (mode === 'done') sound.playVictory();
     }
   });

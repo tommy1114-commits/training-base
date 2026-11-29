@@ -6,7 +6,7 @@
   <title>核心日課｜訓練基地</title>
   <meta name="theme-color" content="#241b49">
   <meta name="description" content="原創 GBA 像素風居家核心習慣養成基地，每天累積棒式與死蟲式，邁向心願購物獎賞！">
-  <link rel="stylesheet" href="./style.css?v=timed-bridge">
+  <link rel="stylesheet" href="./style.css?v=compact-training-console-4">
 </head>
 <body>
   <a href="#choose-exercise" class="skip-link">跳至主要練習控制區</a>
@@ -17,10 +17,6 @@
       目前無法寫入瀏覽器紀錄。
     </div>
 
-    <section id="base-scene" class="scene-container" aria-label="太空訓練基地場景">
-      <div class="scene-stage">
-        <img class="scene-art" src="./assets/base-plank.png" alt="" fetchpriority="high">
-        <img class="scene-art scene-art-deadbug" src="./assets/base-deadbug.png" alt="" decoding="async">
     <!-- Armored Header -->
     <header class="top-bar">
       <div class="brand-badge">
@@ -40,6 +36,10 @@
       </div>
     </header>
 
+    <section id="base-scene" class="scene-container" aria-label="太空訓練基地場景">
+      <div class="scene-stage">
+        <img class="scene-art" src="./assets/base-plank.png" alt="" fetchpriority="high">
+        <img class="scene-art scene-art-deadbug" src="./assets/base-deadbug.png" alt="" decoding="async">
         <img class="scene-art scene-art-strength" data-exercise="curl" data-src="./assets/base-curl.png" alt="" decoding="async" loading="lazy">
         <img class="scene-art scene-art-strength" data-exercise="raise" data-src="./assets/base-raise.png" alt="" decoding="async" loading="lazy">
         <img class="scene-art scene-art-strength" data-exercise="squat" data-src="./assets/base-squat.png" alt="" decoding="async" loading="lazy">
@@ -64,26 +64,65 @@
           </div>
           <span class="base-light"></span>
         </div>
-        <div class="scene-clock">
-          <span id="scene-hud-label" hidden>本次完成</span>
-          <span id="scene-clock-value" role="timer">00:20</span>
-          <div class="scene-energy" aria-hidden="true"><span id="scene-energy-fill"></span></div>
-        </div>
-      </div>
-      <div class="scene-telemetry">
-        <span id="telemetry-phase" class="telemetry-phase">準備開始</span>
-        <span id="telemetry-hint" class="telemetry-hint">手肘在肩膀下方、維持自然呼吸</span>
       </div>
     </section>
 
     <!-- Main Content Area -->
     <main class="main-content">
-      <!-- Action Selector Cards -->
-      <details class="exercise-picker" id="exercise-picker">
-        <summary id="choose-exercise">切換動作 <strong id="selected-exercise">棒式</strong></summary>
+      <section class="training-console" aria-label="目前訓練">
+        <div class="training-console-grid">
+          <div class="training-readout">
+            <h2 id="selected-exercise">棒式</h2>
+        <div class="scene-clock">
+          <span id="scene-hud-label" hidden>本次完成</span>
+          <span id="scene-clock-value" role="timer">00:20</span>
+          <div class="scene-energy" aria-hidden="true"><span id="scene-energy-fill"></span></div>
+        </div>
+          </div>
+          <div class="training-controls">
+      <form id="set-form" class="set-form" hidden>
+        <div class="set-inputs">
+          <label id="set-weight-field">單手 kg
+            <input id="set-weight" aria-label="單手重量（公斤）" class="form-control" type="number" inputmode="decimal" min="0.01" max="999" step="0.01" required>
+          </label>
+          <label>本組次數
+            <input id="set-reps" class="form-control" type="number" inputmode="numeric" min="1" max="999" step="1" required>
+          </label>
+        </div>
+        <button class="btn-primary" type="submit">完成一組</button>
+      </form>
+
+      <!-- Primary Action Buttons Area -->
+      <section class="primary-controls" aria-label="練習計時控制">
+        <button id="main-start" class="btn-primary" type="button">
+          <span aria-hidden="true">▶</span>
+          <span id="start-label">開始練習</span>
+        </button>
+        <button id="btn-finish-early" class="btn-secondary" type="button" hidden>
+          結束並記錄
+        </button>
+      </section>
+
+          </div>
+        </div>
+      <div class="scene-telemetry">
+        <span id="telemetry-phase" class="telemetry-phase">準備開始</span>
+        <span id="telemetry-hint" class="telemetry-hint">手肘在肩膀下方、維持自然呼吸</span>
+      </div>
+      </section>
+      <!-- Practice Feedback Toast Banner -->
+      <div id="practice-feedback" class="feedback-banner" role="status" aria-live="polite" hidden></div>
+
+      <section id="exercise-picker" aria-labelledby="choose-exercise">
+        <h2 id="choose-exercise" tabindex="-1">切換動作</h2>
+        <div class="exercise-categories" role="group" aria-label="動作分類">
+          <button type="button" data-category="core" aria-pressed="true">核心</button>
+          <button type="button" data-category="upper" aria-pressed="false">上肢</button>
+          <button type="button" data-category="lower" aria-pressed="false">下肢</button>
+          <button type="button" data-category="stretch" aria-pressed="false">伸展</button>
+        </div>
         <div class="exercise-groups">
-          <h2>核心艙</h2>
-          <section class="action-selector" aria-label="核心艙">
+          <section class="action-selector" data-exercise-group="core" aria-label="核心">
         <button id="card-plank" class="action-card active" type="button" aria-pressed="true" data-plan="plank">
           <!-- Pixel Plank Icon -->
           <svg class="action-icon" viewBox="0 0 32 20" fill="none" aria-hidden="true">
@@ -111,65 +150,44 @@
         </button>
       </section>
 
-          <h2>上肢艙</h2>
-          <div class="action-selector">
+          <section class="action-selector" data-exercise-group="upper" aria-label="上肢" hidden>
             <button class="action-card" type="button" aria-pressed="false" data-plan="curl">啞鈴二頭彎舉</button>
             <button class="action-card" type="button" aria-pressed="false" data-plan="raise">啞鈴側平舉</button>
-          </div>
-          <button class="action-card squat-card" type="button" aria-pressed="false" data-plan="pushup">伏地挺身</button>
-          <h2>下肢艙</h2>
+            <button class="action-card squat-card" type="button" aria-pressed="false" data-plan="pushup">伏地挺身</button>
+          </section>
+          <section class="action-selector" data-exercise-group="lower" aria-label="下肢" hidden>
           <button class="action-card squat-card" type="button" aria-pressed="false" data-plan="squat">徒手深蹲</button>
           <button class="action-card squat-card" type="button" aria-pressed="false" data-plan="glutebridge">臀橋</button>
-          <h2>伸展</h2>
+          </section>
+          <section class="action-selector" data-exercise-group="stretch" aria-label="伸展" hidden>
           <button class="action-card squat-card" type="button" aria-pressed="false" data-plan="stretch">半跪姿伸展</button>
+          </section>
         </div>
-      </details>
-
-      <form id="set-form" class="set-form" hidden>
-        <div class="set-inputs">
-          <label id="set-weight-field">單手重量（kg）
-            <input id="set-weight" class="form-control" type="number" inputmode="decimal" min="0.01" max="999" step="0.01" required>
-          </label>
-          <label>本組次數
-            <input id="set-reps" class="form-control" type="number" inputmode="numeric" min="1" max="999" step="1" required>
-          </label>
-        </div>
-        <button class="btn-primary" type="submit">完成一組</button>
-      </form>
-
-      <!-- Primary Action Buttons Area -->
-      <section class="primary-controls" aria-label="練習計時控制">
-        <button id="main-start" class="btn-primary" type="button">
-          <span aria-hidden="true">▶</span>
-          <span id="start-label">開始練習</span>
-        </button>
-        <button id="btn-finish-early" class="btn-secondary" type="button" hidden>
-          結束並記錄
-        </button>
       </section>
 
-      <!-- Practice Feedback Toast Banner -->
-      <div id="practice-feedback" class="feedback-banner" role="status" aria-live="polite" hidden></div>
-
-      <details id="rest-panel" class="exercise-picker rest-panel">
-        <summary>組間休息 <span id="rest-clock" role="timer">01:00</span></summary>
+      <div class="rest-toolbar">
+        <span>組間休息</span>
+        <span id="rest-clock" role="timer">01:00</span>
+        <button id="rest-start" class="btn-secondary" type="submit" form="rest-form">開始</button>
+        <details id="rest-panel" class="rest-panel">
+        <summary>休息設定</summary>
         <form id="rest-form" class="rest-form">
           <label for="rest-duration">休息秒數</label>
           <input id="rest-duration" class="form-control" type="number" min="1" max="3599" step="1" inputmode="numeric" required value="60">
           <div class="rest-actions">
-            <button id="rest-start" class="btn-secondary" type="submit">開始倒數</button>
             <button id="rest-reset" class="btn-secondary" type="button">重設</button>
           </div>
           <p id="rest-status" role="status"></p>
         </form>
-      </details>
+        </details>
+      </div>
 
       <!-- Wish Reward Armored Panel -->
       <section class="reward-panel" aria-label="願望獎賞進度">
         <div class="reward-header">
           <div class="reward-header-left">
             <span class="pixel-gift" aria-hidden="true"></span>
-            <span>願望獎賞</span>
+            <span>購物獎賞</span>
           </div>
           <div class="reward-batteries" aria-hidden="true">
             <div class="battery-cell"><div id="bat-1" class="battery-fill"></div></div>
@@ -185,8 +203,8 @@
             </div>
             <div class="reward-info">
               <h2 id="reward-training-title" tabindex="-1" class="reward-training-title">尚未設定購物願望</h2>
-              <div id="reward-clock" class="reward-progress-text">0:00 / 3:00</div>
               <p id="reward-wish-name" class="reward-subtitle" hidden></p>
+              <div id="reward-clock" class="reward-progress-text" hidden></div>
             </div>
           </div>
 
@@ -475,15 +493,15 @@
     </div>
   </div>
 
-  <audio id="background-music" src="./assets/training-bgm.mp3?v=2" preload="none" loop></audio>
+  <audio id="background-music" src="./assets/training-bgm.mp3?v=213608" preload="none" loop></audio>
   <p id="music-status" class="visually-hidden" role="status"></p>
 
   <!-- Scripts -->
-  <script src="./js/model.js?v=timed-bridge"></script>
+  <script src="./js/model.js?v=stable-training-console"></script>
   <script src="./js/sound.js?v=always-on"></script>
-  <script src="./js/scene.js?v=timed-bridge"></script>
-  <script src="./js/timer.js?v=timed-bridge"></script>
-  <script src="./js/app.js?v=timed-bridge"></script>
+  <script src="./js/scene.js?v=stable-training-console"></script>
+  <script src="./js/timer.js?v=stable-training-console"></script>
+  <script src="./js/app.js?v=stable-training-console"></script>
   <script type="module" src="./js/cloud.js?v=sheets-sync"></script>
 </body>
 </html>
