@@ -13,6 +13,18 @@
       name: '死蟲式',
       cue: '仰躺、屈膝抬腿、慢慢交替伸出對側手腳及收回。腰部開始拱起時縮小動作幅度，依自己的速度換邊。'
     },
+    glutebridge: {
+      name: '臀橋',
+      cue: '仰躺屈膝、雙腳踩穩，抬起臀部再慢慢放下，倒數期間依自己的速度練習。'
+    },
+    'stretch-left': {
+      name: '左膝跪地',
+      cue: '左膝墊在地上，右腳在前。上身直立，骨盆輕輕後傾，再小幅向前移。'
+    },
+    'stretch-right': {
+      name: '右膝跪地',
+      cue: '換右膝墊地、左腳在前，維持自然呼吸與舒適的伸展幅度。'
+    },
     brace: {
       name: '仰躺收腹',
       cue: '仰躺屈膝，雙腳踩地。輕輕收緊腹部，保持呼吸，再慢慢放鬆。'
@@ -70,6 +82,13 @@
       } else if (planKey === 'deadbug') {
         this.totalDuration = Math.max(1, Math.floor(settings.deadbug || 30));
         this.routine = [['deadbug', this.totalDuration]];
+      } else if (planKey === 'glutebridge') {
+        this.totalDuration = settings.glutebridge ?? 30;
+        this.routine = [['glutebridge', this.totalDuration]];
+      } else if (planKey === 'stretch') {
+        const seconds = Math.max(1, Math.floor(settings.stretch || 20));
+        this.routine = [['stretch-left', seconds], ['stretch-right', seconds]];
+        this.totalDuration = seconds * 2;
       } else if (BUILTIN_ROUTINES[planKey]) {
         this.routine = BUILTIN_ROUTINES[planKey].map(step => [...step]);
         this.totalDuration = this.routine.reduce((sum, step) => sum + step[1], 0);

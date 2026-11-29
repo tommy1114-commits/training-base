@@ -1484,3 +1484,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   cursor: pointer;
 }
 #day-log-status { color: var(--mint-400); font-size: 14px; }
+
+[data-move="stretch"] [data-exercise="stretch"],
+[data-move="glutebridge"] [data-exercise="glutebridge"] { opacity: 1; }
+
+[data-move="glutebridge"] #scene-clock-value { font-size: clamp(16px, 4.2vw, 26px); }

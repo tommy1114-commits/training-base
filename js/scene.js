@@ -104,6 +104,7 @@
     }
 
     setState({ move, mode, clockText, progressRatio }) {
+      if (move === 'stretch-left' || move === 'stretch-right') move = 'stretch';
       const image = this.art.get(move);
       if (image && !image.hasAttribute('src')) image.src = image.dataset.src;
       this.element.dataset.move = move;

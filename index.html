@@ -6,7 +6,7 @@
   <title>核心日課｜訓練基地</title>
   <meta name="theme-color" content="#241b49">
   <meta name="description" content="原創 GBA 像素風居家核心習慣養成基地，每天累積棒式與死蟲式，邁向心願購物獎賞！">
-  <link rel="stylesheet" href="./style.css?v=delete-practice">
+  <link rel="stylesheet" href="./style.css?v=timed-bridge">
 </head>
 <body>
   <a href="#choose-exercise" class="skip-link">跳至主要練習控制區</a>
@@ -44,6 +44,8 @@
         <img class="scene-art scene-art-strength" data-exercise="raise" data-src="./assets/base-raise.png" alt="" decoding="async" loading="lazy">
         <img class="scene-art scene-art-strength" data-exercise="squat" data-src="./assets/base-squat.png" alt="" decoding="async" loading="lazy">
         <img class="scene-art scene-art-strength" data-exercise="pushup" data-src="./assets/base-pushup.png" alt="" decoding="async" loading="lazy">
+        <img class="scene-art scene-art-strength" data-exercise="stretch" data-src="./assets/base-stretch.png" alt="" decoding="async" loading="lazy">
+        <img class="scene-art scene-art-strength" data-exercise="glutebridge" data-src="./assets/base-glutebridge.png" alt="" decoding="async" loading="lazy">
         <div class="plank-layer" aria-hidden="true">
           <img id="plank-room" class="scene-art plank-room" src="./assets/base-plankroom.png" alt="">
           <div class="plank-contact"></div>
@@ -117,6 +119,9 @@
           <button class="action-card squat-card" type="button" aria-pressed="false" data-plan="pushup">伏地挺身</button>
           <h2>下肢艙</h2>
           <button class="action-card squat-card" type="button" aria-pressed="false" data-plan="squat">徒手深蹲</button>
+          <button class="action-card squat-card" type="button" aria-pressed="false" data-plan="glutebridge">臀橋</button>
+          <h2>伸展</h2>
+          <button class="action-card squat-card" type="button" aria-pressed="false" data-plan="stretch">半跪姿伸展</button>
         </div>
       </details>
 
@@ -288,6 +293,9 @@
                 </div>
               </div>
 
+              <label>半跪姿伸展（每側秒數）
+                <input id="timer-stretch-sec" class="form-control" type="number" min="1" max="599" step="1" inputmode="numeric" required value="20">
+              </label>
               <button class="btn-form-submit" type="submit" style="margin-top: 14px;">儲存計時設定</button>
               <div id="timer-save-status" style="font-size: 13px; color: var(--mint-400); text-align: center; margin-top: 6px;"></div>
             </form>
@@ -299,12 +307,16 @@
                 <option value="raise">啞鈴側平舉</option>
                 <option value="squat">徒手深蹲</option>
                 <option value="pushup">伏地挺身</option>
+                <option value="glutebridge">臀橋</option>
               </select>
               <label id="set-default-weight-field">單手重量（kg）
                 <input id="set-default-weight" class="form-control" type="number" inputmode="decimal" min="0.01" max="999" step="0.01" placeholder="留空沿用上次">
               </label>
-              <label>每組次數
+              <label id="set-default-reps-field">每組次數
                 <input id="set-default-reps" class="form-control" type="number" inputmode="numeric" min="1" max="999" placeholder="留空沿用上次">
+              </label>
+              <label id="set-default-seconds-field" hidden>每組秒數
+                <input id="set-default-seconds" class="form-control" type="number" inputmode="numeric" min="1" max="999" required disabled value="30">
               </label>
               <label>每次目標組數
                 <input id="set-default-groups" class="form-control" type="number" inputmode="numeric" min="1" max="999" required value="3">
@@ -327,10 +339,11 @@
 
               <label for="wish-kind" class="form-label">獎賞門檻與計入動作</label>
               <select id="wish-kind" class="form-select">
-                <optgroup label="核心累積時間">
+                <optgroup label="累積訓練時間">
                   <option value="both">棒式＋死蟲式</option>
                   <option value="plank">只算棒式</option>
                   <option value="deadbug">只算死蟲式</option>
+                  <option value="stretch">半跪姿伸展</option>
                 </optgroup>
                 <optgroup label="累積訓練組數">
                   <option value="sets-all">上肢＋下肢</option>
@@ -340,6 +353,7 @@
                   <option value="curl">啞鈴二頭彎舉</option>
                   <option value="raise">啞鈴側平舉</option>
                   <option value="squat">徒手深蹲</option>
+                  <option value="glutebridge">臀橋</option>
                 </optgroup>
               </select>
               <div id="wish-time-fields" class="time-input-row">
@@ -465,11 +479,11 @@
   <p id="music-status" class="visually-hidden" role="status"></p>
 
   <!-- Scripts -->
-  <script src="./js/model.js?v=delete-practice"></script>
+  <script src="./js/model.js?v=timed-bridge"></script>
   <script src="./js/sound.js?v=always-on"></script>
-  <script src="./js/scene.js?v=anchored-scene"></script>
-  <script src="./js/timer.js?v=rest-pushup"></script>
-  <script src="./js/app.js?v=delete-practice"></script>
+  <script src="./js/scene.js?v=timed-bridge"></script>
+  <script src="./js/timer.js?v=timed-bridge"></script>
+  <script src="./js/app.js?v=timed-bridge"></script>
   <script type="module" src="./js/cloud.js?v=sheets-sync"></script>
 </body>
 </html>

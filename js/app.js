@@ -193,7 +193,8 @@
 
   function renderPlayerControls() {
     const setName = AppModel.SET_NAMES[activePlan];
-    const isSet = Boolean(setName);
+    const timedSet = activePlan === 'glutebridge';
+    const isSet = Boolean(setName) && !timedSet;
     $('main-start').hidden = isSet;
     $('set-form').hidden = !isSet;
     $('scene-hud-label').hidden = !isSet;
@@ -209,6 +210,7 @@
     const startBtn = $('main-start');
     const finishBtn = $('btn-finish-early');
     const startLabel = $('start-label');
+    finishBtn.textContent = timedSet ? '取消本組' : '結束並記錄';
 
     // Update Primary Start Button
     startBtn.className = `btn-primary mode-${info.mode}`;
@@ -245,6 +247,12 @@
       hintEl.textContent = info.nextMoveName ? `接下來：${info.nextMoveName} · ${info.currentMoveCue}` : info.currentMoveCue;
     }
 
+    if (timedSet) {
+      if (info.mode === 'ready') startLabel.textContent = '開始一組';
+      if (info.mode === 'done') startLabel.textContent = '開始下一組';
+      hintEl.textContent = `本次完成 ${sessionSets} / ${store.state.setDefaults.glutebridge?.groups ?? 3} 組 · ${info.currentMoveCue}`;
+    }
+
     // Disable Action Cards while running or paused
     const inProgress = info.mode === 'running' || info.mode === 'paused';
     $$('.action-card').forEach(btn => {
@@ -276,6 +284,10 @@
   }
 
   function handlePracticeComplete({ plan, moveKey, seconds, completedFull }) {
+    if (plan === 'glutebridge') {
+      if (completedFull) showRecordedSet(store.recordSet(plan, null, null, seconds), AppModel.formatSeconds(seconds));
+      return;
+    }
     scene.flash();
     const result = store.recordPractice(plan, seconds);
     renderStorageWarning();
@@ -318,7 +330,13 @@
     $('set-default-weight-field').hidden = bodyweight;
     $('set-default-weight').disabled = bodyweight;
     $('set-default-weight').value = defaults?.weight ?? '';
+    const timedSet = exercise === 'glutebridge';
+    $('set-default-reps-field').hidden = timedSet;
+    $('set-default-reps').disabled = timedSet;
     $('set-default-reps').value = defaults?.reps ?? '';
+    $('set-default-seconds-field').hidden = !timedSet;
+    $('set-default-seconds').disabled = !timedSet;
+    $('set-default-seconds').value = defaults?.seconds ?? 30;
     $('set-default-groups').value = defaults?.groups ?? 3;
     $('set-default-status').textContent = '';
   }
@@ -339,12 +357,14 @@
     const exercise = $('set-default-exercise').value;
     const defaults = {
       weight: AppModel.isBodyweight(exercise) || !$('set-default-weight').value ? null : $('set-default-weight').valueAsNumber,
-      reps: $('set-default-reps').value ? $('set-default-reps').valueAsNumber : null,
+      reps: !$('set-default-reps').disabled && $('set-default-reps').value ? $('set-default-reps').valueAsNumber : null,
+      ...(exercise === 'glutebridge' ? {seconds: $('set-default-seconds').valueAsNumber} : {}),
       groups: $('set-default-groups').valueAsNumber
     };
     if (!store.updateSetDefaults(exercise, defaults)) return;
     if (activePlan === exercise) {
-      fillSetPractice(exercise);
+      if (exercise === 'glutebridge') configureBridgeTimer();
+      else fillSetPractice(exercise);
       renderPlayerControls();
     }
     renderStorageWarning();
@@ -353,7 +373,8 @@
 
   function renderTimerTab() {
     fillSetDefaultsForm();
-    const { plank, deadbug } = store.state.settings;
+    const { plank, deadbug, stretch } = store.state.settings;
+    $('timer-stretch-sec').value = stretch;
     $('timer-plank-min').value = Math.floor(plank / 60);
     $('timer-plank-sec').value = plank % 60;
     $('timer-deadbug-min').value = Math.floor(deadbug / 60);
@@ -415,11 +436,11 @@
     $('stat-week').textContent = `${stats.weekDoneCount} 天`;
     $('stat-combined').textContent = AppModel.formatSeconds(stats.combinedTotal);
     $('stat-sets').textContent = `${store.state.sets.length} 組`;
-    $('timed-log-totals').textContent = `棒式 ${AppModel.formatSeconds(stats.plankTotal)} · 死蟲式 ${AppModel.formatSeconds(stats.deadbugTotal)}`;
+    $('timed-log-totals').textContent = `棒式 ${AppModel.formatSeconds(stats.plankTotal)} · 死蟲式 ${AppModel.formatSeconds(stats.deadbugTotal)} · 伸展 ${AppModel.formatSeconds(stats.stretchTotal)}`;
 
-    const totals = {curl: 0, raise: 0, squat: 0, pushup: 0};
+    const totals = {curl: 0, raise: 0, squat: 0, pushup: 0, glutebridge: 0};
     for (const set of store.state.sets) totals[set.exercise]++;
-    $('set-log-totals').textContent = `彎舉 ${totals.curl} 組 · 側平舉 ${totals.raise} 組 · 深蹲 ${totals.squat} 組 · 伏地挺身 ${totals.pushup} 組`;
+    $('set-log-totals').textContent = `彎舉 ${totals.curl} 組 · 側平舉 ${totals.raise} 組 · 深蹲 ${totals.squat} 組 · 伏地挺身 ${totals.pushup} 組 · 臀橋 ${totals.glutebridge} 組`;
 
     const today = stats.last7Days.at(-1);
     const selected = selectedLogDay ? getLogDay(selectedLogDay) : today;
@@ -470,7 +491,7 @@
       timedRows.unshift({label: `舊紀錄 · ${AppModel.formatSeconds(day.seconds - recorded)}（未記錄動作）`});
     }
     const setRows = store.state.sets.filter(set => set.day === day.dateKey).map(set => ({
-      label: `${AppModel.SET_NAMES[set.exercise]} · ${set.reps} 下${set.weight === null ? '' : ` · 單手 ${set.weight} kg`}`,
+      label: `${AppModel.SET_NAMES[set.exercise]} · ${set.seconds ? AppModel.formatSeconds(set.seconds) : `${set.reps} 下`}${set.weight === null ? '' : ` · 單手 ${set.weight} kg`}`,
       remove: () => {
         if (!store.deleteSet(set)) return false;
         if (sessionSetIds.delete(set.id)) {
@@ -598,6 +619,10 @@
   }, true);
   playBackgroundMusic(true);
 
+  function configureBridgeTimer() {
+    timer.setPlan('glutebridge', {glutebridge: store.state.setDefaults.glutebridge?.seconds});
+  }
+
   // Action Cards Switching
   function switchActionPlan(planKey, playSound = false) {
     if (timer.mode === 'running' || timer.mode === 'paused') return;
@@ -615,7 +640,9 @@
     });
 
 
-    if (AppModel.SET_NAMES[planKey]) {
+    if (planKey === 'glutebridge') {
+      configureBridgeTimer();
+    } else if (AppModel.SET_NAMES[planKey]) {
       fillSetPractice(planKey);
     } else {
       timer.setPlan(planKey, store.state.settings);
@@ -629,7 +656,7 @@
       if (timer.mode === 'running' || timer.mode === 'paused') return;
       switchActionPlan(button.dataset.plan, true);
       $('exercise-picker').open = false;
-      (AppModel.SET_NAMES[activePlan] ? $('set-reps') : $('main-start')).focus({preventScroll:true});
+      ($('set-form').hidden ? $('main-start') : $('set-reps')).focus({preventScroll:true});
     });
   });
 
@@ -637,8 +664,12 @@
     event.preventDefault();
     const reps = $('set-reps').valueAsNumber;
     const weight = AppModel.isBodyweight(activePlan) ? null : $('set-weight').valueAsNumber;
-    const set = store.recordSet(activePlan, reps, weight);
-    if (!set) return;
+    if (activePlan === 'glutebridge') return;
+    if (showRecordedSet(store.recordSet(activePlan, reps, weight), `${reps} 下`)) sound.playVictory();
+  });
+
+  function showRecordedSet(set, detail) {
+    if (!set) return false;
     sessionSets++;
     sessionSetIds.add(set.id);
     scene.flash();
@@ -647,18 +678,19 @@
     renderLogsTab();
     renderRewardPanel();
     renderWishesTab();
-    sound.playVictory();
     const feedback = $('practice-feedback');
     feedback.hidden = false;
-    feedback.textContent = `${AppModel.SET_NAMES[activePlan]} +1 組 · ${reps} 下`;
+    feedback.textContent = `${AppModel.SET_NAMES[set.exercise]} +1 組 · ${detail}`;
     clearTimeout(setFeedbackTimeout);
     setFeedbackTimeout = setTimeout(() => { feedback.hidden = true; }, 4500);
-  });
+    return true;
+  }
 
 
   // Primary Start / Pause / Resume Button
   $('main-start').addEventListener('click', () => {
     if (timer.mode === 'ready' || timer.mode === 'done') {
+      if (activePlan === 'glutebridge') configureBridgeTimer();
       timer.start();
     } else if (timer.mode === 'running') {
       timer.pause();
@@ -670,10 +702,10 @@
   // Early Finish Button
   $('btn-finish-early').addEventListener('click', () => {
     const res = timer.finishEarly();
-    if (!res) {
+    if (!res || activePlan === 'glutebridge') {
       const feedback = $('practice-feedback');
       feedback.hidden = false;
-      feedback.textContent = '本次未滿 1 秒，未列入打卡。';
+      feedback.textContent = activePlan === 'glutebridge' ? '已取消本組。' : '本次未滿 1 秒，未列入打卡。';
       setTimeout(() => { feedback.hidden = true; }, 3000);
     }
     renderPlayerControls();
@@ -811,7 +843,7 @@
       return;
     }
 
-    store.updateSettings(plankTotal, deadbugTotal);
+    store.updateSettings(plankTotal, deadbugTotal, $('timer-stretch-sec').valueAsNumber);
     renderStorageWarning();
 
     // If timer is on ready, refresh duration

@@ -8,16 +8,17 @@
 
   const EXERCISE_NAMES = {
     plank: '棒式',
-    deadbug: '死蟲式'
+    deadbug: '死蟲式',
+    stretch: '半跪姿伸展'
   };
 
-  const SET_NAMES = {curl: '啞鈴二頭彎舉', raise: '啞鈴側平舉', squat: '徒手深蹲', pushup: '伏地挺身'};
+  const SET_NAMES = {curl: '啞鈴二頭彎舉', raise: '啞鈴側平舉', squat: '徒手深蹲', pushup: '伏地挺身', glutebridge: '臀橋'};
   const SET_KINDS = {
     'sets-all': ['curl', 'raise', 'squat'],
     'sets-upper': ['curl', 'raise'],
     'sets-curl-squat': ['curl', 'squat'],
     'sets-raise-squat': ['raise', 'squat'],
-    curl: ['curl'], raise: ['raise'], squat: ['squat']
+    curl: ['curl'], raise: ['raise'], squat: ['squat'], glutebridge: ['glutebridge']
   };
   const isSetKind = kind => Object.hasOwn(SET_KINDS, kind);
   const ELIGIBLE_NAMES = {
@@ -28,6 +29,8 @@
     curl: SET_NAMES.curl,
     raise: SET_NAMES.raise,
     squat: SET_NAMES.squat,
+    glutebridge: SET_NAMES.glutebridge,
+    stretch: EXERCISE_NAMES.stretch,
     both: '棒式＋死蟲式',
     plank: '只算棒式',
     deadbug: '只算死蟲式'
@@ -83,15 +86,18 @@
       days: {},
       totals: {
         plank: 0,
-        deadbug: 0
+        deadbug: 0,
+        stretch: 0
       },
       baseline: {
         plank: 0,
-        deadbug: 0
+        deadbug: 0,
+        stretch: 0
       },
       settings: {
         plank: 20,
-        deadbug: 30
+        deadbug: 30,
+        stretch: 20
       },
       timedSessions: [],
       sets: [],
@@ -114,15 +120,18 @@
       state.days = (parsed.days && typeof parsed.days === 'object') ? parsed.days : {};
       state.totals = {
         plank: Number(parsed.totals?.plank) || 0,
-        deadbug: Number(parsed.totals?.deadbug) || 0
+        deadbug: Number(parsed.totals?.deadbug) || 0,
+        stretch: Number(parsed.totals?.stretch) || 0
       };
       state.baseline = {
         plank: Number(parsed.baseline?.plank) || 0,
-        deadbug: Number(parsed.baseline?.deadbug) || 0
+        deadbug: Number(parsed.baseline?.deadbug) || 0,
+        stretch: Number(parsed.baseline?.stretch) || 0
       };
       state.settings = {
         plank: Math.max(1, Number(parsed.settings?.plank) || 20),
-        deadbug: Math.max(1, Number(parsed.settings?.deadbug) || 30)
+        deadbug: Math.max(1, Number(parsed.settings?.deadbug) || 30),
+        stretch: Math.max(1, Number(parsed.settings?.stretch) || 20)
       };
       state.wishes = Array.isArray(parsed.wishes) ? parsed.wishes.map(w => ({
         id: String(w.id || 'wish-' + Math.random().toString(36).substring(2, 9)),
@@ -147,9 +156,9 @@
       const records = Array.isArray(parsed.sets) ? parsed.sets : [];
       const baseline = Math.max(0, Math.min(records.length, Math.floor(Number(parsed.setBaseline) || 0)));
       records.forEach((entry, index) => {
-        if (!entry || !validSet(entry.exercise, entry.reps, entry.weight) ||
+        if (!entry || !validSet(entry.exercise, entry.reps, entry.weight, entry.seconds) ||
             typeof entry.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(entry.day)) return;
-        state.sets.push({ exercise: entry.exercise, reps: entry.reps, weight: entry.weight, day: entry.day, ...(typeof entry.id === 'string' ? {id: entry.id} : {}) });
+        state.sets.push({ exercise: entry.exercise, reps: entry.reps, weight: entry.weight, day: entry.day, ...(entry.seconds !== undefined ? {seconds: entry.seconds} : {}), ...(typeof entry.id === 'string' ? {id: entry.id} : {}) });
         if (index < baseline) state.setBaseline++;
       });
       if (Object.hasOwn(EXERCISE_NAMES, parsed.lastAction) || Object.hasOwn(SET_NAMES, parsed.lastAction)) {
@@ -204,16 +213,22 @@
   }
 
   function isBodyweight(exercise) {
-    return exercise === 'squat' || exercise === 'pushup';
+    return exercise === 'squat' || exercise === 'pushup' || exercise === 'glutebridge';
   }
 
-  function validSet(exercise, reps, weight) {
+  function validSet(exercise, reps, weight, seconds) {
+    if (seconds !== undefined) return exercise === 'glutebridge' && reps === null && weight === null && validBridgeSeconds(seconds);
     return Object.hasOwn(SET_NAMES, exercise) && Number.isSafeInteger(reps) && reps >= 1 && reps <= 999 &&
       (isBodyweight(exercise) ? weight === null : Number.isFinite(weight) && weight > 0 && weight <= 999);
   }
 
-  function validSetDefaults(exercise, {reps, weight, groups}) {
+  function validBridgeSeconds(seconds) {
+    return Number.isSafeInteger(seconds) && seconds >= 1 && seconds <= 999;
+  }
+
+  function validSetDefaults(exercise, {reps, weight, groups, seconds}) {
     return Object.hasOwn(SET_NAMES, exercise) &&
+      (seconds === undefined || exercise === 'glutebridge' && validBridgeSeconds(seconds)) &&
       Number.isSafeInteger(groups) && groups >= 1 && groups <= 999 &&
       (reps === null || Number.isSafeInteger(reps) && reps >= 1 && reps <= 999) &&
       (weight === null || !isBodyweight(exercise) && Number.isFinite(weight) && weight > 0 && weight <= 999);
@@ -304,6 +319,8 @@
         return plankEarned;
       } else if (wish.kind === 'deadbug') {
         return deadbugEarned;
+      } else if (wish.kind === 'stretch') {
+        return Math.max(0, totals.stretch - baseline.stretch);
       }
       return 0;
     }
@@ -323,15 +340,15 @@
 
     updateSetDefaults(exercise, defaults) {
       if (!validSetDefaults(exercise, defaults)) return false;
-      const {reps, weight, groups} = defaults;
-      this.state.setDefaults[exercise] = {reps, weight, groups};
+      const {reps, weight, groups, seconds} = defaults;
+      this.state.setDefaults[exercise] = {reps, weight, groups, ...(seconds !== undefined ? {seconds} : {})};
       this.save('記組訓練設定');
       return true;
     }
 
-    recordSet(exercise, reps, weight = null) {
-      if (!validSet(exercise, reps, weight)) return null;
-      const set = {exercise, reps, weight, day: localDateKey(), id: globalThis.crypto?.randomUUID?.() ?? makeRecordId()};
+    recordSet(exercise, reps, weight = null, seconds) {
+      if (!validSet(exercise, reps, weight, seconds)) return null;
+      const set = {exercise, reps, weight, ...(seconds !== undefined ? {seconds} : {}), day: localDateKey(), id: globalThis.crypto?.randomUUID?.() ?? makeRecordId()};
       this.state.sets.push(set);
       this.save('訓練組數');
       return set;
@@ -407,10 +424,11 @@
     }
 
     // Timer settings
-    updateSettings(plankSeconds, deadbugSeconds) {
+    updateSettings(plankSeconds, deadbugSeconds, stretchSeconds = this.state.settings.stretch) {
       const plank = Math.max(1, Math.floor(Number(plankSeconds) || 20));
       const deadbug = Math.max(1, Math.floor(Number(deadbugSeconds) || 30));
-      this.state.settings = { plank, deadbug };
+      const stretch = Math.max(1, Math.floor(Number(stretchSeconds) || 20));
+      this.state.settings = { plank, deadbug, stretch };
       this.save('計時設定');
     }
 
@@ -549,7 +567,8 @@
       const completedDaysCount = completedDays.size;
       const plankTotal = totals.plank || 0;
       const deadbugTotal = totals.deadbug || 0;
-      const combinedTotal = plankTotal + deadbugTotal;
+      const stretchTotal = totals.stretch || 0;
+      const combinedTotal = plankTotal + deadbugTotal + stretchTotal;
 
       // Last 7 days breakdown
       const now = new Date();
@@ -580,6 +599,7 @@
         weekDoneCount,
         plankTotal,
         deadbugTotal,
+        stretchTotal,
         combinedTotal,
         last7Days
       };
@@ -631,7 +651,7 @@
             plankTotal,
             deadbugTotal,
             setCount: normalized.sets.length,
-            combinedTotal: plankTotal + deadbugTotal
+            combinedTotal: plankTotal + deadbugTotal + normalized.totals.stretch
           }
         };
       } catch (err) {
