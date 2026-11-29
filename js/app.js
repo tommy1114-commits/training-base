@@ -16,6 +16,7 @@
 
   let activePlan = 'plank';
   let sessionSets = 0;
+  const sessionSetIds = new Set();
   let setFeedbackTimeout;
   let editingWishId = null;
   let confirmDialogCallback = null;
@@ -460,16 +461,53 @@
     $('log-date').value = day.dateKey;
     $('day-log-title').textContent = `${day.month} 月 ${day.dayOfMonth} 日練習明細`;
     const sessions = store.state.timedSessions.filter(entry => entry.day === day.dateKey);
-    const timedRows = sessions.map(entry =>
-      `${AppModel.EXERCISE_NAMES[entry.exercise] || '核心練習'} · ${AppModel.formatSeconds(entry.seconds)}`);
+    const timedRows = sessions.map(entry => ({
+      label: `${AppModel.EXERCISE_NAMES[entry.exercise] || '核心練習'} · ${AppModel.formatSeconds(entry.seconds)}`,
+      remove: () => store.deleteTimedSession(entry)
+    }));
     const recorded = sessions.reduce((sum, entry) => sum + entry.seconds, 0);
-    if (day.seconds > recorded) timedRows.unshift(`舊紀錄 · ${AppModel.formatSeconds(day.seconds - recorded)}（未記錄動作）`);
-    const setRows = store.state.sets.filter(set => set.day === day.dateKey).map(set =>
-      `${AppModel.SET_NAMES[set.exercise]} · ${set.reps} 下${set.weight === null ? '' : ` · 單手 ${set.weight} kg`}`);
+    if (day.seconds > recorded) {
+      timedRows.unshift({label: `舊紀錄 · ${AppModel.formatSeconds(day.seconds - recorded)}（未記錄動作）`});
+    }
+    const setRows = store.state.sets.filter(set => set.day === day.dateKey).map(set => ({
+      label: `${AppModel.SET_NAMES[set.exercise]} · ${set.reps} 下${set.weight === null ? '' : ` · 單手 ${set.weight} kg`}`,
+      remove: () => {
+        if (!store.deleteSet(set)) return false;
+        if (sessionSetIds.delete(set.id)) {
+          sessionSets--;
+          renderPlayerControls();
+        }
+        return true;
+      }
+    }));
     for (const [id, rows] of [['day-timed', timedRows], ['day-sets', setRows]]) {
-      const items = (rows.length ? rows : ['當天沒有紀錄']).map(text => {
+      const items = (rows.length ? rows : [{label:'當天沒有紀錄'}]).map(({label, remove}) => {
         const item = document.createElement('li');
-        item.textContent = text;
+        const text = document.createElement('span');
+        text.textContent = label;
+        item.append(text);
+        if (remove) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'delete-practice';
+          button.textContent = '刪除';
+          button.setAttribute('aria-label', `刪除 ${label}`);
+          button.addEventListener('click', () => {
+            showConfirmDialog('刪除練習紀錄', `確定刪除「${label}」？累計與願望進度會重新計算。`, () => {
+              if (!remove()) {
+                $('day-log-status').textContent = '這筆記錄已變更，請重新選擇。';
+                return;
+              }
+              renderStorageWarning();
+              renderLogsTab();
+              renderRewardPanel();
+              renderWishesTab();
+              $('day-log-status').textContent = store.storageAvailable ? '已刪除練習紀錄。' : '本機無法保存這次刪除。';
+              $('day-log-title').focus();
+            });
+          });
+          item.append(button);
+        }
         return item;
       });
       $(id).replaceChildren(...items);
@@ -565,6 +603,7 @@
     if (timer.mode === 'running' || timer.mode === 'paused') return;
     activePlan = planKey;
     sessionSets = 0;
+    sessionSetIds.clear();
     store.rememberAction(planKey);
     renderStorageWarning();
     $('selected-exercise').textContent = AppModel.SET_NAMES[planKey] || AppModel.EXERCISE_NAMES[planKey];
@@ -601,6 +640,7 @@
     const set = store.recordSet(activePlan, reps, weight);
     if (!set) return;
     sessionSets++;
+    sessionSetIds.add(set.id);
     scene.flash();
     renderStorageWarning();
     renderPlayerControls();

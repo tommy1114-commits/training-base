@@ -337,6 +337,38 @@
       return set;
     }
 
+    deleteSet(entry) {
+      const index = this.state.sets.indexOf(entry);
+      if (index < 0) return false;
+      this.state.sets.splice(index, 1);
+      if (index < this.state.setBaseline) this.state.setBaseline--;
+      this.save('刪除計組紀錄');
+      return true;
+    }
+
+    deleteTimedSession(entry) {
+      const {timedSessions, days, totals, baseline} = this.state;
+      const index = timedSessions.indexOf(entry);
+      if (index < 0) return false;
+
+      if (Object.hasOwn(EXERCISE_NAMES, entry.exercise)) {
+        const {exercise, seconds} = entry;
+        const after = timedSessions.slice(index + 1).reduce((sum, session) =>
+          sum + (session.exercise === exercise ? session.seconds : 0), 0);
+        const currentRound = Math.max(0, totals[exercise] - baseline[exercise]);
+        const inCurrentRound = Math.min(seconds, Math.max(0, currentRound - after));
+        totals[exercise] = Math.max(0, totals[exercise] - seconds);
+        baseline[exercise] = Math.max(0, Math.min(totals[exercise], baseline[exercise] - (seconds - inCurrentRound)));
+      }
+
+      timedSessions.splice(index, 1);
+      const remaining = Math.max(0, (Number(days[entry.day]) || 0) - entry.seconds);
+      if (remaining) days[entry.day] = remaining;
+      else delete days[entry.day];
+      this.save('刪除計時紀錄');
+      return true;
+    }
+
     getRemainingTime(wish) {
       if (!wish) return 0;
       const earned = this.getEarnedProgress(wish);

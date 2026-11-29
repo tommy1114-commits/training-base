@@ -1470,3 +1470,17 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @media (prefers-reduced-motion: reduce) {
   .scene-equipment, .scene-ambience { display: none; }
 }
+
+.day-log li { display: grid; gap: 3px; align-content: start; }
+.delete-practice {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 9px;
+  background: transparent;
+  border: 1px solid #c67e9a;
+  border-radius: 5px;
+  color: #ffbfd0;
+  font: inherit;
+  cursor: pointer;
+}
+#day-log-status { color: var(--mint-400); font-size: 14px; }

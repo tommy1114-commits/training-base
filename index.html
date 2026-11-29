@@ -6,7 +6,7 @@
   <title>核心日課｜訓練基地</title>
   <meta name="theme-color" content="#241b49">
   <meta name="description" content="原創 GBA 像素風居家核心習慣養成基地，每天累積棒式與死蟲式，邁向心願購物獎賞！">
-  <link rel="stylesheet" href="./style.css?v=anchored-scene">
+  <link rel="stylesheet" href="./style.css?v=delete-practice">
 </head>
 <body>
   <a href="#choose-exercise" class="skip-link">跳至主要練習控制區</a>
@@ -392,7 +392,8 @@
               <label class="log-date-picker">查詢其他日期 <input id="log-date" type="date" class="form-control"></label>
             </section>
             <section id="day-log" aria-live="polite" aria-atomic="true" class="day-log">
-              <h3 id="day-log-title" class="log-heading"></h3>
+              <h3 id="day-log-title" tabindex="-1" class="log-heading"></h3>
+              <p id="day-log-status" role="status"></p>
               <div class="log-pair">
                 <div><h4>計時訓練</h4><ul id="day-timed"></ul></div>
                 <div><h4>計組訓練</h4><ul id="day-sets"></ul></div>
@@ -464,11 +465,11 @@
   <p id="music-status" class="visually-hidden" role="status"></p>
 
   <!-- Scripts -->
-  <script src="./js/model.js?v=rest-pushup"></script>
+  <script src="./js/model.js?v=delete-practice"></script>
   <script src="./js/sound.js?v=always-on"></script>
   <script src="./js/scene.js?v=anchored-scene"></script>
   <script src="./js/timer.js?v=rest-pushup"></script>
-  <script src="./js/app.js?v=live-base"></script>
+  <script src="./js/app.js?v=delete-practice"></script>
   <script type="module" src="./js/cloud.js?v=sheets-sync"></script>
 </body>
 </html>
