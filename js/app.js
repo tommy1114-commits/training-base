@@ -294,7 +294,7 @@
     const result = store.recordPractice(plan, seconds);
     renderStorageWarning();
     renderRewardPanel();
-    renderLogsTab();
+    renderPracticeLog();
 
     // Show feedback toast
     const feedback = $('practice-feedback');
@@ -431,8 +431,9 @@
   }
 
   let selectedLogDay = null;
+  let logWeeksBack = 0;
 
-  function renderLogsTab() {
+  function renderPracticeLog() {
     const stats = store.getStats();
     $('stat-days').textContent = `${stats.completedDaysCount} 天`;
     $('stat-week').textContent = `${stats.weekDoneCount} 天`;
@@ -448,7 +449,12 @@
     const selected = selectedLogDay ? getLogDay(selectedLogDay) : today;
     $('log-date').max = today.dateKey;
     selectedLogDay = selected.dateKey;
-    const buttons = stats.last7Days.map(day => {
+    const week = logWeeksBack ? store.getStats(logWeeksBack).last7Days : stats.last7Days;
+    const first = week[0];
+    const last = week.at(-1);
+    $('log-week-range').textContent = `${first.month}/${first.dayOfMonth} – ${last.month}/${last.dayOfMonth}`;
+    $('log-newer').disabled = logWeeksBack === 0;
+    const buttons = week.map(day => {
       const cell = document.createElement('button');
       cell.type = 'button';
       cell.className = `day-cell ${day.isToday ? 'is-today' : ''} ${day.done ? 'done' : ''}`;
@@ -474,10 +480,38 @@
     return {dateKey, month, dayOfMonth, seconds};
   }
 
+  function browseLogWeeks(direction) {
+    const next = Math.max(0, logWeeksBack + direction);
+    if (next === logWeeksBack) return;
+    logWeeksBack = next;
+    selectedLogDay = store.getStats(next).last7Days.at(-1).dateKey;
+    renderPracticeLog();
+  }
+
+  $('log-older').addEventListener('click', () => browseLogWeeks(1));
+  $('log-newer').addEventListener('click', () => browseLogWeeks(-1));
+  let calendarTouch;
+  $('days-strip').addEventListener('touchstart', event => {
+    calendarTouch = event.touches.length === 1 ? event.touches[0] : null;
+  }, {passive: true});
+  $('days-strip').addEventListener('touchcancel', () => { calendarTouch = null; });
+  $('days-strip').addEventListener('touchend', event => {
+    if (!calendarTouch) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - calendarTouch.clientX;
+    const dy = touch.clientY - calendarTouch.clientY;
+    calendarTouch = null;
+    if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    event.preventDefault();
+    browseLogWeeks(dx > 0 ? 1 : -1);
+  });
+
   $('log-date').addEventListener('change', event => {
     if (!event.target.value || !event.target.validity.valid) return;
     selectedLogDay = event.target.value;
-    renderLogsTab();
+    const today = store.getStats().last7Days.at(-1).dateKey;
+    logWeeksBack = Math.floor((Date.parse(today) - Date.parse(selectedLogDay)) / 604800000);
+    renderPracticeLog();
   });
 
   function renderDayLog(day) {
@@ -522,7 +556,7 @@
                 return;
               }
               renderStorageWarning();
-              renderLogsTab();
+              renderPracticeLog();
               renderRewardPanel();
               renderWishesTab();
               $('day-log-status').textContent = store.storageAvailable ? '已刪除練習紀錄。' : '本機無法保存這次刪除。';
@@ -687,7 +721,7 @@
     scene.flash();
     renderStorageWarning();
     renderPlayerControls();
-    renderLogsTab();
+    renderPracticeLog();
     renderRewardPanel();
     renderWishesTab();
     const feedback = $('practice-feedback');
@@ -800,7 +834,6 @@
     if (tabId === 'tab-cue') renderCueTab();
     else if (tabId === 'tab-timer') renderTimerTab();
     else if (tabId === 'tab-wishes') renderWishesTab();
-    else if (tabId === 'tab-logs') renderLogsTab();
     else if (tabId === 'tab-history') renderHistoryTab();
   }
 
@@ -1047,7 +1080,7 @@
         renderRewardPanel();
         renderPlayerControls();
         renderWishesTab();
-        renderLogsTab();
+        renderPracticeLog();
         renderHistoryTab();
         renderTimerTab();
         e.target.value = '';
@@ -1104,7 +1137,7 @@
       renderHabitCue();
       renderRewardPanel();
       renderWishesTab();
-      renderLogsTab();
+      renderPracticeLog();
       renderHistoryTab();
       renderTimerTab();
       renderCueTab();
@@ -1165,7 +1198,7 @@
   renderCueTab();
   renderTimerTab();
   renderWishesTab();
-  renderLogsTab();
+  renderPracticeLog();
   renderHistoryTab();
 
 })();

@@ -6,7 +6,7 @@
   <title>核心日課｜訓練基地</title>
   <meta name="theme-color" content="#241b49">
   <meta name="description" content="原創 GBA 像素風居家核心習慣養成基地，每天累積棒式與死蟲式，邁向心願購物獎賞！">
-  <link rel="stylesheet" href="./style.css?v=compact-training-console-4">
+  <link rel="stylesheet" href="./style.css?v=practice-calendar">
 </head>
 <body>
   <a href="#choose-exercise" class="skip-link">跳至主要練習控制區</a>
@@ -242,6 +242,35 @@
       <span id="cue-display" class="cue-text">等我晚餐收拾完，就做一小段核心練習。</span>
     </section>
 
+      <section id="practice-log" class="practice-log" aria-labelledby="practice-log-heading">
+        <h2 id="practice-log-heading">練習紀錄</h2>
+        <div class="log-pair">
+          <div class="stat-box"><div class="stat-label">累計訓練日</div><div id="stat-days" class="stat-val"></div></div>
+          <div class="stat-box"><div class="stat-label">近 7 日完成</div><div id="stat-week" class="stat-val"></div></div>
+        </div>
+        <div class="log-pair">
+          <section class="stat-box log-category"><h3>計時訓練</h3><strong id="stat-combined" class="stat-val"></strong><div id="timed-log-totals"></div></section>
+          <section class="stat-box log-category"><h3>計組訓練</h3><strong id="stat-sets" class="stat-val"></strong><div id="set-log-totals"></div></section>
+        </div>
+        <section>
+          <h3 class="log-heading">練習日曆</h3>
+          <div class="log-week-nav">
+            <button id="log-older" class="btn-secondary" type="button">‹ 前七天</button>
+            <span id="log-week-range" aria-live="polite"></span>
+            <button id="log-newer" class="btn-secondary" type="button">後七天 ›</button>
+          </div>
+          <div id="days-strip" class="days-strip"></div>
+          <label class="log-date-picker">查詢其他日期 <input id="log-date" type="date" class="form-control"></label>
+        </section>
+        <section id="day-log" aria-live="polite" aria-atomic="true" class="day-log">
+          <h3 id="day-log-title" tabindex="-1" class="log-heading"></h3>
+          <p id="day-log-status" role="status"></p>
+          <div class="log-pair">
+            <div><h4>計時訓練</h4><ul id="day-timed"></ul></div>
+            <div><h4>計組訓練</h4><ul id="day-sets"></ul></div>
+          </div>
+        </section>
+      </section>
     </main>
 
     <!-- Navigation Drawer / Modal -->
@@ -256,7 +285,6 @@
           <button id="tab-cue-btn" class="tab-btn active" role="tab" aria-selected="true" aria-controls="tab-cue" type="button">日常提示</button>
           <button id="tab-timer-btn" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-timer" type="button">訓練設定</button>
           <button id="tab-wishes-btn" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-wishes" type="button">願望清單</button>
-          <button id="tab-logs-btn" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-logs" type="button">練習紀錄</button>
           <button id="tab-history-btn" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-history" type="button">兌換歷史</button>
           <button id="tab-backup-btn" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-backup" type="button">備份與同步</button>
         </nav>
@@ -408,31 +436,6 @@
             </div>
           </section>
 
-          <!-- Tab 4: 練習紀錄 -->
-          <section id="tab-logs" class="tab-content" role="tabpanel" aria-labelledby="tab-logs-btn">
-            <div class="log-pair">
-              <div class="stat-box"><div class="stat-label">累計訓練日</div><div id="stat-days" class="stat-val"></div></div>
-              <div class="stat-box"><div class="stat-label">近 7 日完成</div><div id="stat-week" class="stat-val"></div></div>
-            </div>
-            <div class="log-pair">
-              <section class="stat-box log-category"><h3>計時訓練</h3><strong id="stat-combined" class="stat-val"></strong><div id="timed-log-totals"></div></section>
-              <section class="stat-box log-category"><h3>計組訓練</h3><strong id="stat-sets" class="stat-val"></strong><div id="set-log-totals"></div></section>
-            </div>
-            <section>
-              <h3 class="log-heading">近 7 日練習日曆</h3>
-              <div id="days-strip" class="days-strip"></div>
-              <label class="log-date-picker">查詢其他日期 <input id="log-date" type="date" class="form-control"></label>
-            </section>
-            <section id="day-log" aria-live="polite" aria-atomic="true" class="day-log">
-              <h3 id="day-log-title" tabindex="-1" class="log-heading"></h3>
-              <p id="day-log-status" role="status"></p>
-              <div class="log-pair">
-                <div><h4>計時訓練</h4><ul id="day-timed"></ul></div>
-                <div><h4>計組訓練</h4><ul id="day-sets"></ul></div>
-              </div>
-            </section>
-          </section>
-
           <!-- Tab 5: 兌換歷史 -->
           <section id="tab-history" class="tab-content" role="tabpanel" aria-labelledby="tab-history-btn">
             <div id="history-list" style="display: flex; flex-direction: column; gap: 8px;">
@@ -497,11 +500,11 @@
   <p id="music-status" class="visually-hidden" role="status"></p>
 
   <!-- Scripts -->
-  <script src="./js/model.js?v=sheets-sync-2"></script>
+  <script src="./js/model.js?v=practice-calendar"></script>
   <script src="./js/sound.js?v=always-on"></script>
   <script src="./js/scene.js?v=stable-training-console"></script>
   <script src="./js/timer.js?v=stable-training-console"></script>
-  <script src="./js/app.js?v=sheets-sync-2"></script>
+  <script src="./js/app.js?v=practice-calendar"></script>
   <script type="module" src="./js/cloud.js?v=sheets-sync-2"></script>
 </body>
 </html>

@@ -567,7 +567,7 @@
     }
 
     // Practice stats
-    getStats() {
+    getStats(weeksBack = 0) {
       const { totals, days } = this.state;
       const setDays = new Set(this.state.sets.map(set => set.day));
       const completedDays = new Set(setDays);
@@ -583,7 +583,7 @@
       const last7Days = [];
       let weekDoneCount = 0;
       for (let offset = 6; offset >= 0; offset--) {
-        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset - weeksBack * 7);
         const key = localDateKey(d);
         // Also support potential legacy unpadded keys
         const legacyKey = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
@@ -598,7 +598,7 @@
           month: d.getMonth() + 1,
           seconds,
           done,
-          isToday: offset === 0
+          isToday: weeksBack === 0 && offset === 0
         });
       }
 

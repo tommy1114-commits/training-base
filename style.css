@@ -1645,3 +1645,29 @@ html { scrollbar-gutter: stable; }
   .training-console #scene-hud-label { line-height: 1.2; }
   .training-console .scene-telemetry { min-height: 42px; }
 }
+
+.practice-log {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #8a74c4;
+  border-radius: 12px;
+  background: #25204b;
+}
+.practice-log > h2 { color: var(--yellow-400); font-size: 1.125rem; }
+.practice-log .days-strip { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.practice-log .day-cell { padding-inline: 0; }
+.practice-log #log-date { font-size: 1rem; }
+
+.log-week-nav {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 5px;
+  margin-block: 4px;
+  text-align: center;
+  font-size: .875rem;
+}
+.log-week-nav .btn-secondary { min-width: 0; padding-inline: 8px; font-size: .85rem; }
+.practice-log .days-strip { touch-action: pan-y pinch-zoom; }
